@@ -29,7 +29,7 @@ import {
 	offerRunRecoveryAfterError,
 } from './chat/droxChatRunRecovery.js';
 
-const SKIP_TOOL_UI = new Set(['course_plan_write', 'scope_defer']);
+const SKIP_TOOL_UI = new Set(['scope_defer']);
 
 /** Outils lecture / explore — pas d'aperçu args/output verbeux dans le fil. */
 const SKIP_TOOL_PREVIEW_NAMES = new Set([

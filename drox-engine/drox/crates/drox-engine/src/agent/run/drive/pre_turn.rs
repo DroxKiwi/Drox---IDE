@@ -24,7 +24,6 @@ use crate::memory::MemoryTracker;
 use crate::tool_orchestration::{ToolCallBatch, partition_tool_calls, serial_tool_call_batches};
 use crate::tool_progress::ToolProgressBridge;
 
-use super::super::super::config::EngineProfile;
 use super::super::super::consume_llm_stream::{consume_stream, push_assistant_message};
 use super::super::super::context_load::{
     ContextLoadSnapshot, score as score_context_load, should_inject as should_inject_context_load,
@@ -46,9 +45,9 @@ use super::super::super::nudges::{
     DOC_INGESTION_EXPLORE_ANNEX, DONE_ONLY_NUDGE_PROMPT, EXPLORE_ARTIFACT_READ_FAIL_NUDGE,
     EXPLORE_COVERED_REREAD_NUDGE, EXPLORE_RESCUE_PARENT_READ_NUDGE,
     INTENT_ONLY_WRITE_EXAMPLE_NUDGE_PROMPT, INTENT_ONLY_WRITE_MAX_NUDGES,
-    INTENT_ONLY_WRITE_NUDGE_PROMPT, LOCAL_EMPTY_TURN_NUDGE, LOCAL_EXPLORE_KICKOFF_NUDGE,
-    LOCAL_FINAL_ANSWER_PROMPT, LOCAL_SOFT_CLOSE_CHECK_NUDGE, LOCAL_TEXTUAL_TOOL_NUDGE,
-    LOCAL_TEXTUAL_TOOL_TOOLS_OFF_NUDGE, LOOP_DETECTED_NUDGE_PROMPT, LOOP_FORCE_CONCLUDE_PROMPT,
+    INTENT_ONLY_WRITE_NUDGE_PROMPT, EMPTY_TURN_NUDGE,
+    FINAL_ANSWER_PROMPT, SOFT_CLOSE_CHECK_NUDGE, TEXTUAL_TOOL_NUDGE,
+    TEXTUAL_TOOL_TOOLS_OFF_NUDGE, LOOP_DETECTED_NUDGE_PROMPT, LOOP_FORCE_CONCLUDE_PROMPT,
     LOOP_TOOL_FAMILY_NUDGE_PROMPT, MAX_CONSECUTIVE_ASK_USER_QUESTION_FAILURES,
     MICRO_ACT_WRITE_NUDGE, MISSING_ANSWERING_PROMPT, NUDGE_PROMPT, PARENT_HEAVY_READ_NUDGE,
     PARENT_HEAVY_READ_NUDGE_THRESHOLD, PARENT_HEAVY_READ_PREFIX, POST_ASK_ACTING_NUDGE,
@@ -65,7 +64,7 @@ use super::super::super::nudges::{
 use super::super::super::phase::{counts_as_pre_plan_activity, user_blocks_plain_text};
 use super::super::super::session_intent::{SessionFrames, classify_session_user_intent};
 use super::super::super::situation::{
-    ExploreCoveredPaths, SituationSnapshot, advance_transcript_cursor_for_insert,
+    ExploreCoveredPaths, SituationSnapshot,
     clear_rotating_file_read_window, completed_todos_hint, counts_as_parent_heavy_read,
     explore_deliverable_empty, first_in_progress_todo_id, forget_file_read_after_mutation,
     next_todo_from_output, note_rotating_file_read, note_successful_file_read,
@@ -103,15 +102,7 @@ impl Agent {
             last_tool_error: st.last_tool_error.clone(),
             permission_mode: st.permission_mode_label.clone(),
         };
-        let len_before_card = st.messages.len();
-        let card_insert_at = st.leading_injected_systems;
-        if upsert_situation_card(&mut st.messages, &situation, card_insert_at) {
-            st.leading_injected_systems = st.leading_injected_systems.saturating_add(1);
-            advance_transcript_cursor_for_insert(
-                &mut st.transcript_cursor,
-                card_insert_at,
-                len_before_card,
-            );
+        if upsert_situation_card(&mut st.messages, &situation) {
             debug!(
                 marker = "c4.situation_card",
                 inserted = true,
@@ -156,19 +147,6 @@ impl Agent {
             debug!("work plan frame — soft nudge (turn-0)");
             st.messages.push(Message::system(WORK_PLAN_FRAME_NUDGE));
             st.work_plan_frame_nudge_sent = true;
-        }
-
-        // Soft Explore kickoff — local-9b (les plan_nudges 27b/cloud couvrent déjà le kickoff).
-        if st.profile == EngineProfile::Local9b
-            && st.task_tool_available
-            && iter == 0
-            && !st.local_explore_kickoff_sent
-            && (st.session_frames.work_plan || st.session_frames.doc_ingestion)
-        {
-            debug!("local-9b — soft Explore kickoff (turn-0)");
-            st.messages
-                .push(Message::system(LOCAL_EXPLORE_KICKOFF_NUDGE));
-            st.local_explore_kickoff_sent = true;
         }
 
         // Annex turn-0 — ingestion docs multi-fichiers → Explore d'abord.

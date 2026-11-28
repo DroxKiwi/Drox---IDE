@@ -83,6 +83,9 @@ Type: files; Name: "{app}\{#VersionedResourcesFolder}\resources\app\node_modules
 Type: files; Name: "{app}\{#VersionedResourcesFolder}\resources\app\Credits_45.0.2454.85.html"; Check: IsNotBackgroundUpdate
 
 [UninstallDelete]
+; A leftover shortcut named like the program group blocks CreateDir (error 183).
+Type: files; Name: "{autoprograms}\{#NameLong}"
+Type: files; Name: "{autoprograms}\{#NameLong}.lnk"
 Type: filesandordirs; Name: "{app}\_"
 Type: filesandordirs; Name: "{app}\bin"
 Type: files; Name: "{app}\old_*"
@@ -1774,11 +1777,37 @@ begin
 end;
 #endif
 
+procedure ClearBlockingStartMenuShortcut();
+var
+  ProgramsDir, GroupPath, LnkPath: String;
+begin
+  ProgramsDir := ExpandConstant('{autoprograms}');
+  GroupPath := ProgramsDir + '\{#NameLong}';
+  LnkPath := GroupPath + '.lnk';
+  { A file (often a shortcut left by an incomplete uninstall) occupies the
+    program-group name. CreateDir then fails with error 183. }
+  if FileExists(LnkPath) and (not DirExists(GroupPath)) then
+  begin
+    Log('Removing stray Start Menu shortcut that blocks the program group: ' + LnkPath);
+    DeleteFile(LnkPath);
+  end;
+  if FileExists(GroupPath) and (not DirExists(GroupPath)) then
+  begin
+    Log('Removing stray Start Menu file that blocks the program group: ' + GroupPath);
+    DeleteFile(GroupPath);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   UpdateResultCode: Integer;
 	StartServiceResultCode: Integer;
 begin
+  if CurStep = ssInstall then
+  begin
+    ClearBlockingStartMenuShortcut();
+  end;
+
   if CurStep = ssPostInstall then
   begin
     LogContextMenuInstallState();

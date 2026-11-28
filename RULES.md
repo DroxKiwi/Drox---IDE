@@ -102,8 +102,9 @@ npm run watch
 .\scripts\code.bat
 
 # Release Windows (recommandé — une commande)
-npm run drox:build              # installeur UserSetup
-npm run drox:ship               # installeur + latest.json (repo releases)
+npm run drox:preflight          # marqueurs src/ + tsgo, avant Electron (aussi lance par ship)
+npm run drox:build              # prevol + installeur UserSetup
+npm run drox:ship               # prevol + installeur + latest.json (repo releases)
 
 # Options (après --)
 npm run drox:build -- -Fast     # re-package sans recompiler TS
@@ -120,6 +121,7 @@ npm run release-publish-win32
 
 | Situation | Règle |
 |-----------|--------|
+| Avant `drox:ship`, `drox:build` ou le build Linux | Le prévol (`drox-preflight.ps1`) vérifie les marqueurs de `drox-bundle-readiness.ps1` dans `src/`, puis `tsgo --noEmit`. Échec = pas d’Electron, pas d’Inno, pas de WSL. `-SkipPreflight` seulement pour dépanner |
 | Modif TypeScript `contrib/drox` ou résolution moteur | Rebuild avec **`-ForceCompile`** (pas seulement `-SkipCompile`) |
 | `-SkipCompile` + besoin du correctif moteur packagé | Incompatible — le bundle garde l’ancien JS |
 | Icône barre des tâches / exe | `npm run electron` **sans** `-SkipElectron` |

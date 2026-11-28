@@ -376,7 +376,6 @@ const VALID_MODES = new Set([
   "plan",
   "acceptEdits",
   "bypassPermissions",
-  "professor",
 ]);
 
 function sanitizeFileName(name: string): string {
@@ -1183,7 +1182,6 @@ export class DroxChatViewProvider implements vscode.WebviewViewProvider {
         <option value="plan">Plan</option>
         <option value="acceptEdits" selected>Accept edits</option>
         <option value="bypassPermissions">Bypass</option>
-        <option value="professor">Professeur</option>
       </select>
     </span>
   </header>
@@ -1770,15 +1768,8 @@ export class DroxChatViewProvider implements vscode.WebviewViewProvider {
       return;
     }
 
-    const mode = VALID_MODES.has(payload.mode) ? payload.mode : "acceptEdits";
-    const courseStore = getCourseCycleStore();
-    courseStore.setTrackingEnabled(mode === "professor");
-    if (mode === "professor") {
-      void courseStore.ensureCycle(ws).then(() => this.postCourseCycleState());
-    } else {
-      this.postCourseCycleState();
-    }
-
+    const requested = payload.mode === "professor" ? "acceptEdits" : payload.mode;
+    const mode = VALID_MODES.has(requested) ? requested : "acceptEdits";
     this.post("state", { busy: true });
     this.post("clearAssistant", {});
 
@@ -1888,7 +1879,7 @@ export class DroxChatViewProvider implements vscode.WebviewViewProvider {
         prompt: finalPrompt,
         workspace: ws,
         mode,
-        applyEdits: mode !== "professor",
+        applyEdits: true,
         sessionId: this.currentSessionId,
         maxIterations: settings.maxIterations,
         server: settings.server || undefined,

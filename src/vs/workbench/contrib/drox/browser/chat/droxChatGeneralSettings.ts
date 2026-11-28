@@ -6,7 +6,7 @@
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { applyDroxConfigurationUpdate, droxConfigurationResourceForRead, readDroxChatConfigurationValue, readDroxChatConfigurationString } from '../../common/droxAgentsConfiguration.js';
 import { DroxSetting } from '../../common/droxConfiguration.js';
-import { normalizeDroxEngineProfile, type DroxEngineProfileId } from '../../common/droxEngineProfile.js';
+import { type DroxEngineProfileId } from '../../common/droxEngineProfile.js';
 import { readLlmProvider } from '../../common/droxLlmCatalog.js';
 import { readLlmHeadersMap } from '../../common/droxLlmHeaders.js';
 import { isMcpToolsEnabled, readLlmSettings, readSubagentsSettings } from '../../common/droxRunSettings.js';
@@ -212,9 +212,6 @@ export async function setDroxGeneralSettingsFromWebview(
 	}
 	if (patch.maxIterations !== undefined && Number.isFinite(patch.maxIterations)) {
 		await update(DroxSetting.MaxIterations, Math.min(DROX_MAX_ITERATIONS_CAP, Math.max(1, Math.floor(patch.maxIterations))));
-	}
-	if (patch.engineProfile !== undefined) {
-		await update(DroxSetting.EngineProfile, normalizeDroxEngineProfile(patch.engineProfile));
 	}
 	if (patch.subagentsMaxIterations !== undefined && Number.isFinite(patch.subagentsMaxIterations)) {
 		await update(DroxSetting.SubagentsMaxIterations, Math.max(1, Math.floor(patch.subagentsMaxIterations)));

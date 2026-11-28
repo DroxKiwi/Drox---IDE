@@ -25,7 +25,10 @@ param(
 	[switch]$Force,
 
 	[switch]$DryRun,
-	[string]$ProductVersion = ''
+	[string]$ProductVersion = '',
+
+	# Saute le prevol (marqueurs sources + tsgo). Reserve au depannage.
+	[switch]$SkipPreflight
 )
 
 $ErrorActionPreference = 'Stop'
@@ -75,6 +78,16 @@ function Invoke-BuildRelease {
 	Assert-ExternalExitSuccess
 }
 
+function Invoke-Preflight {
+	if ($SkipPreflight) {
+		Write-Host '[drox-release] -SkipPreflight : prevol ignore.' -ForegroundColor Yellow
+		return
+	}
+	Write-Banner 'Prevol (marqueurs + tsgo)'
+	& (Join-Path $PSScriptRoot 'drox-preflight.ps1')
+	Assert-ExternalExitSuccess
+}
+
 function Invoke-SyncWizard {
 	$wizardScript = Join-Path $repoRoot 'scripts\sync-drox-inno-wizard.ps1'
 	if (Test-Path $wizardScript) {
@@ -113,6 +126,7 @@ else { Write-Host '  mode: standard (compile si bundle obsolete)' }
 
 	switch ($Action) {
 	'build' {
+		Invoke-Preflight
 		& (Join-Path $repoRoot 'scripts\verify-legal-package.ps1')
 		Assert-ExternalExitSuccess
 		Invoke-SyncWizard
@@ -133,6 +147,7 @@ else { Write-Host '  mode: standard (compile si bundle obsolete)' }
 		Invoke-PublishManifests
 	}
 	'ship' {
+		Invoke-Preflight
 		& (Join-Path $repoRoot 'scripts\verify-legal-package.ps1')
 		Assert-ExternalExitSuccess
 		Invoke-SyncWizard

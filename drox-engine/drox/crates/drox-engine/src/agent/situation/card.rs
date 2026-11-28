@@ -96,31 +96,27 @@ pub(crate) fn situation_card_body_line_count(card: &str) -> usize {
 		.count()
 }
 
-/// Insère ou remplace la situation card dans `messages`.
+/// Place la situation card en **fin** de `messages`.
 ///
-/// - Si une carte existe déjà (marqueur), remplace son texte **en place**.
-/// - Sinon, l'insère à l'index `insert_at` (typiquement après system prompt +
-///   objectif verrouillé).
-///
-/// Retourne `true` si une **nouvelle** carte a été insérée (compteur
-/// `leading_injected_systems` à incrémenter).
+/// Une carte déjà présente est retirée puis réécrite à la fin. Le préfixe
+/// (prompt système, historique, résultats d’outils) ne change pas d’un tour
+/// à l’autre. Retourne `true` si la carte n’existait pas encore.
 pub(crate) fn upsert_situation_card(
 	messages: &mut Vec<Message>,
 	snap: &SituationSnapshot,
-	insert_at: usize,
 ) -> bool {
 	let body = format_situation_card(snap);
+	let fresh = find_situation_card_index(messages).is_none();
 	if let Some(idx) = find_situation_card_index(messages) {
-		messages[idx] = Message::system(body);
-		return false;
+		messages.remove(idx);
 	}
-	let at = insert_at.min(messages.len());
-	messages.insert(at, Message::system(body));
-	true
+	messages.push(Message::system(body));
+	fresh
 }
 
 /// L'insertion décale les messages déjà comptés par le curseur du transcript.
-/// Sans ça, le flush suivant réécrit le message utilisateur.
+/// La carte n'est plus insérée dans le préfixe ; les tests de curseur gardent l'helper.
+#[allow(dead_code)]
 pub(crate) fn advance_transcript_cursor_for_insert(
 	cursor: &mut usize,
 	insert_at: usize,

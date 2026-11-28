@@ -21,10 +21,6 @@ export function buildDroxComposerPanelsMarkup(): string {
 	const rolePanelSeedLabel = localize('droxChatRolePanelSeed', 'Seed');
 	const rolePanelTempLabel = localize('droxChatRolePanelTemperature', 'Temperature');
 	const rolePanelSectionAgent = localize('droxChatRolePanelSectionAgent', 'Agent');
-	const rolePanelEngineProfileLabel = localize('droxChatRolePanelEngineProfile', 'Engine profile');
-	const rolePanelEngineProfileSmall = localize('droxChatRolePanelEngineProfileSmall', 'SLM');
-	const rolePanelEngineProfileCapable = localize('droxChatRolePanelEngineProfileCapable', 'MLM');
-	const rolePanelEngineProfileFull = localize('droxChatRolePanelEngineProfileFull', 'LLM');
 	const rolePanelMaxIterationsLabel = localize('droxChatGeneralSettingsMaxIterations', 'Max iterations');
 	const rolePanelSectionSampling = localize('droxChatRolePanelSectionSampling', 'Sampling');
 	const rolePanelSectionOutput = localize('droxChatRolePanelSectionOutput', 'Output');
@@ -100,16 +96,6 @@ export function buildDroxComposerPanelsMarkup(): string {
 					<input type="number" id="role-model-panel-num-ctx-custom" class="role-model-panel-input role-model-num-ctx-custom" hidden min="${DROX_NUM_CTX_MIN}" max="${DROX_NUM_CTX_MAX}" step="1024" />
 				</div>`)}
 			<p class="role-model-panel-section-label">${rolePanelSectionAgent}</p>
-			<label class="role-model-field">
-				<span class="role-model-field-label">${rolePanelEngineProfileLabel}</span>
-				<span class="role-model-field-input-row">
-					<select id="role-model-panel-engine-profile" class="role-model-panel-select">
-						<option value="local-9b">${rolePanelEngineProfileSmall}</option>
-						<option value="local-27b">${rolePanelEngineProfileCapable}</option>
-						<option value="cloud-full">${rolePanelEngineProfileFull}</option>
-					</select>
-				</span>
-			</label>
 			<label class="role-model-field">
 				<span class="role-model-field-label">${rolePanelMaxIterationsLabel}</span>
 				<span class="role-model-field-input-row">

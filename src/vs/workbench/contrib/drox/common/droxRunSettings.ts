@@ -24,7 +24,7 @@ import {
 	normalizeDroxLlmParamsMuted,
 	type DroxLlmMuteableParamKey,
 } from './droxLlmParamMute.js';
-import { normalizeDroxEngineProfile, type DroxEngineProfileId } from './droxEngineProfile.js';
+import { DROX_ENGINE_PROFILE_DEFAULT, type DroxEngineProfileId } from './droxEngineProfile.js';
 export interface IDroxLlmSettings {
 	readonly server: string;
 	readonly model: string;
@@ -103,9 +103,7 @@ export function readLlmSettings(configService: IConfigurationService, resource?:
 		llmParamsMuted: normalizeDroxLlmParamsMuted(
 			readDroxChatConfigurationValue<unknown>(configService, DroxSetting.LlmParamsMuted, resource),
 		),
-		engineProfile: normalizeDroxEngineProfile(
-			readDroxChatConfigurationValue<string>(configService, DroxSetting.EngineProfile, resource),
-		),
+		engineProfile: DROX_ENGINE_PROFILE_DEFAULT,
 	};
 }
 export function llmSettingsToEnv(settings: IDroxLlmSettings): Record<string, string> {
@@ -255,7 +253,6 @@ export function buildAgentRunParams(opts: {
 		sessionDir: droxWorkspaceSessionsDir(opts.workspace),
 		maxIterations: opts.settings.maxIterations,
 		nativeThinking: opts.settings.nativeThinking,
-		engineProfile: opts.settings.engineProfile,
 		mcpToolsEnabled: opts.mcpToolsEnabled,
 	};
 	if (opts.system?.trim()) {

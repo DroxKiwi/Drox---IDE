@@ -1,58 +1,30 @@
-# Drox 1.6.10
+# Drox 1.6.11
 
 ## <span style="color:#3fb950">Nouveautés</span>
 
-- <span style="color:#3fb950">+</span> Avant chaque tour, le moteur réduit le contexte (carte de situation, extrait chaud, compactage, snip) sans remplacer la boucle Drox.
-- <span style="color:#3fb950">+</span> Budget de contexte et estimation de la requête avant l’appel au modèle.
-- <span style="color:#3fb950">+</span> Reprise du run après un dépassement de contexte signalé par le provider.
-- <span style="color:#3fb950">+</span> Arguments d’outils contrôlés contre le schéma de l’outil.
-- <span style="color:#3fb950">+</span> Checkpoint des fichiers du workspace en revert d’abord : un instantané par run, avant les écritures.
-- <span style="color:#3fb950">+</span> Bouton pour restaurer les fichiers jusqu’à un message utilisateur. Deux messages du même run reviennent au même instantané.
-- <span style="color:#3fb950">+</span> Notices de clôture de run, et première vague de compaction écrite sur la session.
-- <span style="color:#3fb950">+</span> Règles projet `.drox/rules/*.instructions.md`, relues au tour suivant. Outil `project_rule_write` (créer, mettre à jour, ajouter).
-- <span style="color:#3fb950">+</span> Surface d’outils `core` / `standard` / `full` / `custom`. Le profil est un plafond. La régulation ne peut qu’enlever des outils.
-- <span style="color:#3fb950">+</span> Clé à molette dans le chat IDE et dans le cadre d’historique du mode Agent. Un outil décoché est écrit dans `.drox/tools-surface.json` et n’est pas réactivé par un preset.
-- <span style="color:#3fb950">+</span> Mentions `@fichier` et `@dossier` à l’envoi. Le texte part au modèle. La bulle affichée reste le texte tapé. Le glisser-déposer des pièces jointes ne change pas.
-- <span style="color:#3fb950">+</span> Profils affichés **SLM**, **MLM**, **LLM** (identifiants internes inchangés : `local-9b`, `local-27b`, `cloud-full`).
-- <span style="color:#3fb950">+</span> Profil, itérations, Explore, sous-agents, règles projet, lecture et écriture hors workspace, pensée native et langue : dans Model settings.
-- <span style="color:#3fb950">+</span> Sous Change connection, section Connexions enregistrées : raccourcis des backends déjà utilisés.
-- <span style="color:#3fb950">+</span> Pastille Changes : les fichiers non suivis comptent leurs lignes (un binaire ou un fichier illisible compte pour 1). Même calcul dans l’IDE et le mode Agent.
-- <span style="color:#3fb950">+</span> Badge Changes carré sur les deux chats. Le `+` est vert, le `−` est rouge.
-- <span style="color:#3fb950">+</span> Compositeur IDE : cadre gris à angles droits, boutons sans contour, comme le mode Agent.
-- <span style="color:#3fb950">+</span> Bouton copier sur les blocs de code de l’aperçu Markdown.
-- <span style="color:#3fb950">+</span> Indicateur de lignes repliées (`editor.renderWordWrapIndicator`).
-- <span style="color:#3fb950">+</span> `git.worktreeSymlinkFolders` : un nouveau worktree peut symlink les dossiers ignorés qui correspondent au réglage.
-- <span style="color:#3fb950">+</span> Mermaid 12 pour l’aperçu Markdown et les notebooks.
+- <span style="color:#3fb950">+</span> Un seul comportement moteur, celui de l’ancien profil LLM. Il n’y a plus de variante selon la taille du modèle : le même prompt, la même surface d’outils et la même clôture pour chaque run.
+- <span style="color:#3fb950">+</span> Les lectures, recherches et modifications indépendantes partent dans le même message et s’exécutent ensemble, jusqu’à 8 appels. Une modification qui a besoin d’un résultat pas encore vu attend le tour suivant. `ask_user_question` reste seul dans son message.
+- <span style="color:#3fb950">+</span> La surface d’outils (`core` / `standard` / `full` / `custom`, clé à molette, `.drox/tools-surface.json`) est le seul levier pour retirer des outils. Un ancien plafond lié au profil ne masque plus `web_search`, `session_compact` ou le reste du catalogue.
+- <span style="color:#3fb950">+</span> La surface par défaut est `standard` : lecture (`glob`, `grep`, `file_read`), édition (`file_edit`, `file_write`, `notebook_edit`, `delete_path`, `copy_path`), shell (`bash`), Explore (`task`), recherche (`codebase_search`, `lsp`) et la mémoire de session. `full` et `custom` restent choisissables. La clé à molette repart de ce jeu, pas du catalogue entier. `ask_user_question` et `todo_write` restent toujours actifs.
+- <span style="color:#3fb950">+</span> Une réponse sans appel d’outil termine le run et c’est ce texte qui est montré. `todo_write` est un conseil pour un travail en plusieurs étapes, jamais une obligation avant une modification. Un todo encore ouvert n’empêche pas la clôture.
+- <span style="color:#3fb950">+</span> Un `file_read` accepte `paths` (8 chemins maximum) dans le même appel. Chaque fichier suit la fenêtre par défaut, sans plage. Un chemin manquant revient comme une erreur dans la liste et ne retire pas les autres fichiers.
+- <span style="color:#3fb950">+</span> Sans plage, `file_read` renvoie les premières lignes préfixées `N|` (numéro 1-based), et s’arrête à 400 lignes ou à 8 Ko, selon ce qui arrive avant. `truncated` et `next_start_line` disent où reprendre. Pour continuer un seul fichier, il faut passer `start_line` et `end_line` ensemble. Les deux bornes ne s’appliquent pas à un appel multi-chemins.
+- <span style="color:#3fb950">+</span> `grep` renvoie, pour chaque correspondance, le chemin, le numéro de ligne, la ligne, et un fragment : la ligne plus deux lignes de chaque côté, numérotées `N|`. Le préfixe `N|` ne fait pas partie du fichier. On édite à partir de `line` ou du fragment sans les préfixes, sans relire le fichier seulement pour confirmer la ligne. La recherche s’arrête à 300 correspondances ou à 8 Ko. `codebase_search` renvoie déjà le chemin et la plage de lignes.
+- <span style="color:#3fb950">+</span> Un petit fichier s’écrit en un `file_write`. On ne découpe plus en squelette puis en sections. Le découpage ne s’applique que si le contenu est trop gros pour un seul appel.
+- <span style="color:#3fb950">+</span> `file_read` et `grep` s’arrêtent eux-mêmes à 8 Ko. Chaque flux de `bash` (`stdout` et `stderr`) s’arrête à 12 Ko, pour que les deux restent sous les 24 Ko admis pour un résultat de shell. Le modèle reçoit ce texte coupé, avec l’indication que la sortie est tronquée. Il n’y a pas un second résumé par-dessus.
+- <span style="color:#3fb950">+</span> Si un autre outil dépasse encore le plafond du tour suivant, le résultat est coupé avant l’appel au modèle : 8 Ko pour une lecture ou une recherche, 24 Ko pour le reste, 64 Ko pour une livraison Explore (`task`, `explore_artifact_read`). Le modèle voit l’extrait et le nombre d’octets omis. Le message ne donne pas le chemin d’un fichier de débordement à aller relire.
+- <span style="color:#3fb950">+</span> Le prompt système et l’historique déjà envoyé restent en tête, octet pour octet. La carte de situation, qui change à chaque tour, est réécrite en fin de requête. Elle est un état moteur, pas un message utilisateur. Les schémas d’outils restent un bloc à part, pas au milieu des messages. Un résultat d’outil déjà dans l’historique n’est plus remplacé au tour suivant. Si la fenêtre de contexte est pleine, le compactage d’urgence peut encore résumer d’anciens messages.
+- <span style="color:#3fb950">+</span> Les descriptions d’outils tiennent en quelques lignes, y compris `lsp`, `codebase_search`, la carte du workspace, les worktrees git et MCP. Cline n’a pas ces outils : le texte suit la même forme courte que `file_read`. Explore : `task`, `explore_index_list`, `explore_artifact_read`, `explore_commit`. Mémoire : `memory_list`, `memory_read`, `session_search`, `session_note`, `session_compact`, `session_end`, `skill_list`, `skill_read`. Web : `web_search`, `web_fetch`. Le schéma de `task` et le supplément système injecté quand Explore est actif disent la même chose : un enfant en lecture seule, un rapport court à utiliser directement, pas de protocole Plan → Assign → Merge, pas de `todo_write` obligatoire avant un `task`. Pour un ou deux fichiers connus, le parent lit lui-même. L’index est limité à cette discussion. L’IDE n’envoie plus `engineProfile` sur `agent.run`.
 
-**Ajouts : 21**
+**Ajouts : 13**
 
 ## <span style="color:#f85149">Corrections</span>
 
-- <span style="color:#3fb950">+</span> Notebook Mermaid : un contenu non fiable ne sort plus du mode restreint.
-- <span style="color:#3fb950">+</span> Worker d’extension : plus d’exécution cross-origin.
-- <span style="color:#3fb950">+</span> Le terminal ne démarre pas dans un workspace non fiable, y compris à la relance.
-- <span style="color:#3fb950">+</span> Les schémas de liens du terminal ne contournent plus la confiance du workspace.
-- <span style="color:#3fb950">+</span> Un lien OSC 99 du terminal ne lance plus une commande.
-- <span style="color:#3fb950">+</span> Une webview ne lit plus hors de `localResourceRoots`.
-- <span style="color:#3fb950">+</span> Un objet de configuration imbriqué ne réactive plus un réglage restreint.
-- <span style="color:#3fb950">+</span> `__proto__` n’est plus un setter pendant la fusion de configuration.
-- <span style="color:#3fb950">+</span> Une valeur mal formée de `security.workspace.trust.enabled` ne désactive plus la confiance.
-- <span style="color:#3fb950">+</span> Le dialogue de confiance n’interprète plus le nom d’éditeur comme un lien Markdown.
-- <span style="color:#3fb950">+</span> Le texte de galerie d’une extension n’est plus rendu comme du Markdown exécutable.
-- <span style="color:#3fb950">+</span> Un nom d’éditeur hérité (`constructor`, etc.) ne passe plus la politique d’extensions autorisées.
-- <span style="color:#3fb950">+</span> Le nom d’un serveur MCP ne sort plus du dossier de stockage.
-- <span style="color:#3fb950">+</span> Une notification d’élicitation MCP n’est plus un lien cliquable contrôlé par le serveur.
-- <span style="color:#3fb950">+</span> Une image Markdown en chemin UNC ne passe plus par `vscode-file` sans allowlist.
-- <span style="color:#3fb950">+</span> Plus de fenêtre d’erreur au démarrage pour `telemetry.enableTelemetry` et `telemetry.telemetryLevel`.
-- <span style="color:#f85149">−</span> L’écriture forcée de ces deux réglages au lancement. L’envoi 1DS reste coupé. `telemetry.feedback.enabled` reste.
-- <span style="color:#f85149">−</span> Les scripts et tâches `watch-copilot`, qui ouvraient `extensions/copilot` absent et arrêtaient `npm run watch`.
+- <span style="color:#3fb950">+</span> Les consignes suivent la clôture réelle. L’annexe L4, la description de `bash` et celle de `session_end` ne demandent plus un `todo_write` avant une modification, ni un marqueur `answering` ou `done`. Une réponse sans outil termine le run. En mode strict, une liste `todo_write` déjà ouverte se met à jour au fil de l’eau, mais un todo ouvert ne retient pas le run. Le parent ne relance plus pour un `[phase: done]` manquant : ce marqueur ne sert plus qu’à arrêter l’enfant Explore, dont le compte-rendu suit.
+- <span style="color:#f85149">−</span> Les profils affichés SLM, MLM et LLM, et le réglage `drox.engine.profile`. Une installation 1.6.10 qui a encore `local-9b` ou `local-27b` dans son fichier de réglages démarre : cette clé n’est plus lue. Un champ `engine_profile` encore envoyé sur `agent.run` est ignoré, le run ne tombe pas.
+- <span style="color:#f85149">−</span> Le profil comme plafond d’outils. Les allowlists `local-9b` et `local-27b`, les prompts CORE distincts par taille, le kickoff Explore réservé à l’ancien petit profil, et les gates du mode professeur (plan de cours, exercice actif) sont retirés du catalogue parent. Le long protocole de phases n’est plus le prompt parent. Le champ `engine_profile` n’est plus lu sur `agent.run` : un client qui l’envoie encore est ignoré, le run ne tombe pas.
+- <span style="color:#f85149">−</span> L’exécution en série imposée aux anciens profils locaux. Avec un seul comportement, les appels indépendants du même message partent ensemble.
 
-**Ajouts : 16** · **Suppressions : 2**
+**Ajouts : 1** · **Suppressions : 3**
 
-## <span style="color:#6cb6ff">Expérimental</span>
-
-- <span style="color:#3fb950">+</span> `workbench.experimental.modernUI` est activé par défaut : barres et panneau en cartes. Le réglage se coupe.
-
-**Ajouts : 1**
-
-**Total des ajouts : 38** · **Total des suppressions : 2**
+**Total des ajouts : 14** · **Total des suppressions : 3**

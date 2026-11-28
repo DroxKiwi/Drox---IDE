@@ -93,7 +93,7 @@ pub(crate) fn phase_for_tool(tool_name: &str, active_phase: Option<Phase>) -> Ph
         "glob" | "file_read" | "grep" | "lsp" | "web_search" | "web_fetch"
         | "list_mcp_resources" | "read_mcp_resource" | "workspace_map_read"
         | "memory_read" | "memory_list" | "task"
-        | "todo_write" | "course_plan_write" | "ask_user_question" => exploration_default,
+        | "todo_write" | "ask_user_question" => exploration_default,
         // Inspect-only bash is exploration; mutating bash stays Acting.
         // Callers that know args should prefer `phase_for_tool_call`.
         _ => Phase::Acting,
@@ -146,7 +146,7 @@ pub(crate) fn should_infer_phase_from_tool(
 pub(crate) fn counts_as_pre_plan_activity(name: &str) -> bool {
     !matches!(
         name,
-        "todo_write" | "course_plan_write" | "ask_user_question" | "session_end"
+        "todo_write" | "ask_user_question" | "session_end"
     )
 }
 

@@ -6,7 +6,7 @@
 # Usage (PowerShell, from Windows repo root):
 #   .\scripts\release\wsl-linux-build-isolated.ps1
 #
-# Changements locaux non commités : commit auto avant sync (voir -SkipCommit).
+# Changements locaux non commites : commit auto avant sync (voir -SkipCommit).
 # Log: .build/wsl-linux-build-isolated.log (on Windows repo)
 
 [CmdletBinding()]
@@ -89,6 +89,9 @@ Write-Host ''
 Write-Host 'Le dev Windows (npm run watch / code.bat) n est pas touche.' -ForegroundColor Green
 Write-Host ''
 
+& (Join-Path $PSScriptRoot 'drox-preflight.ps1')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 $winHead = Ensure-WindowsRepoCommitted
 
 $bashScript = @'
@@ -126,7 +129,7 @@ sync_clone() {
 	fi
 	echo "==> Sync clone Linux sur HEAD Windows ($WIN_HEAD)"
 	git reset --hard "$WIN_HEAD"
-	echo "==> Overlay working tree Windows (changements non commités inclus)"
+	echo "==> Overlay working tree Windows (changements non commites inclus)"
 	rsync -a --delete \
 		--exclude '.git/' \
 		--exclude 'node_modules/' \

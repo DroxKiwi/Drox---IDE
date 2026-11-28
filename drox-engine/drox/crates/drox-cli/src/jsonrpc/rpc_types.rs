@@ -119,7 +119,7 @@ pub struct AgentRunParams {
     pub system: Option<String>,
     #[serde(default)]
     pub apply_edits: Option<bool>,
-    /// `default | plan | acceptEdits | bypassPermissions | professor`.
+    /// `default | plan | acceptEdits | bypassPermissions`.
     #[serde(default)]
     pub mode: Option<String>,
     #[serde(default)]
@@ -163,9 +163,6 @@ pub struct AgentRunParams {
     /// serveur / modèle).
     #[serde(default)]
     pub native_thinking: Option<bool>,
-    /// Profil moteur (`local-9b` | `local-27b` | `cloud-full`). Lot 1 : stocké, pas de knobs.
-    #[serde(default)]
-    pub engine_profile: Option<String>,
     /// Outil dev : émettre `history_probe` avant chaque appel LLM. Absent = false.
     #[serde(default)]
     pub history_probe: Option<bool>,

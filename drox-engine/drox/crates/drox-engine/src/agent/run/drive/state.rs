@@ -51,7 +51,6 @@ pub(super) struct DriveState {
     pub(super) parent_heavy_read_nudge_sent: bool,
     pub(super) doc_ingestion_annex_sent: bool,
     pub(super) work_plan_frame_nudge_sent: bool,
-    pub(super) local_explore_kickoff_sent: bool,
     pub(super) pre_plan_activity_count: u32,
     pub(super) work_without_plan_nudge_sent: bool,
     pub(super) last_in_progress_todo_id: Option<String>,

@@ -288,10 +288,9 @@ mod tests {
 	#[test]
 	fn description_mentions_return_kinds_and_index() {
 		assert!(TASK_TOOL_DESCRIPTION.contains("return_kinds"));
-		assert!(TASK_TOOL_DESCRIPTION.contains("explore_index_list"));
-		assert!(TASK_TOOL_DESCRIPTION.contains("session"));
+		assert!(TASK_TOOL_DESCRIPTION.contains("explore_artifact_read"));
+		assert!(TASK_TOOL_DESCRIPTION.contains("this discussion"));
 		assert!(TASK_TOOL_DESCRIPTION.contains("paths_read"));
-		assert!(TASK_TOOL_DESCRIPTION.contains("never a stringified JSON string"));
 	}
 
 	#[test]

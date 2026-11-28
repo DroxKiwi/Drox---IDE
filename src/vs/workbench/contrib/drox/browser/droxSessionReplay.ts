@@ -19,7 +19,7 @@ const REPLAY_LIGHT_MESSAGE_THRESHOLD = 400;
 const REPLAY_YIELD_EVERY = 6;
 const REPLAY_YIELD_MS = 48;
 
-const SKIP_TOOL_UI = new Set(['course_plan_write', 'scope_defer']);
+const SKIP_TOOL_UI = new Set(['scope_defer']);
 const SKIP_TOOL_PREVIEW_NAMES = new Set([
 	'file_read',
 	'glob',

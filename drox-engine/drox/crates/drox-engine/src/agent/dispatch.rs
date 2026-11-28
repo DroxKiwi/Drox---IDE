@@ -160,12 +160,9 @@ pub(crate) fn build_tool_specs(
         if has_mcp_stubs && name == "mcp_call" {
             continue;
         }
-        if name == "course_plan_write" {
-            continue;
-        }
         if let Some(tool) = registry.get(&name) {
             let description = if name == "task" {
-                drox_prompts::TASK_TOOL_DESCRIPTION_LOCAL.to_string()
+                drox_prompts::TASK_TOOL_DESCRIPTION.to_string()
             } else {
                 tool.description().to_string()
             };
@@ -227,14 +224,11 @@ mod tests {
     }
 
     #[test]
-    fn local_9b_specs_are_a_subset() {
+    fn parent_specs_include_task_and_session_compact() {
         let mut registry = ToolRegistry::with_simple_tools();
         registry.register_subagent_task();
-        let full = build_tool_specs(&registry, EngineProfile::CloudFull);
-        let light = build_tool_specs(&registry, EngineProfile::Local9b);
-        assert!(light.len() < full.len());
-        assert!(light.iter().any(|s| s.name == "task"));
-        assert!(light.iter().any(|s| s.name == "codebase_search"));
-        assert!(!light.iter().any(|s| s.name == "session_compact"));
+        let specs = build_tool_specs(&registry, EngineProfile::CloudFull);
+        assert!(specs.iter().any(|s| s.name == "task"));
+        assert!(specs.iter().any(|s| s.name == "session_compact"));
     }
 }

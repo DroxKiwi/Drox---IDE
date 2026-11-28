@@ -10,19 +10,19 @@ import { computeDroxEffectiveToolSurface } from '../../common/droxEffectiveToolS
 suite('Drox — droxEffectiveToolSurface', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('local-9b blocks web_search with profile reason', () => {
+	test('profile no longer blocks web_search; L2 full keeps it', () => {
 		const s = computeDroxEffectiveToolSurface({
-			engineProfile: 'local-9b',
+			engineProfile: 'cloud-full',
 			l2Module: 'full',
 			memoryEnabled: true,
 		});
-		assert.strictEqual(s.blocked.get('web_search'), 'profile');
-		assert.ok(s.disabledTools.includes('web_search'));
+		assert.strictEqual(s.blocked.get('web_search'), undefined);
+		assert.ok(!s.disabledTools.includes('web_search'));
 	});
 
 	test('custom L2 enables only selected tools under profile cap', () => {
 		const s = computeDroxEffectiveToolSurface({
-			engineProfile: 'local-9b',
+			engineProfile: 'cloud-full',
 			l2Module: 'custom',
 			customEnabledTools: ['grep', 'file_read'],
 			memoryEnabled: true,

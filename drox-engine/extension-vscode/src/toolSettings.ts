@@ -131,17 +131,6 @@ export const DROX_TOOL_GROUPS: DroxToolGroup[] = [
       },
     ],
   },
-  {
-    id: "professor",
-    label: "Mode Professeur",
-    tools: [
-      {
-        name: "course_plan_write",
-        label: "course_plan_write",
-        description: "Plan de cours (mode professor)",
-      },
-    ],
-  },
 ];
 
 /** Tous les noms d’outils exposés dans `drox.tools.disabled` (enum settings). */

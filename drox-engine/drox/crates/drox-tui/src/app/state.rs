@@ -30,23 +30,6 @@ pub struct TodoSnapshot {
     pub summary: String,
 }
 
-/// Étape du plan de cours affichée dans le panneau.
-#[derive(Debug, Clone)]
-pub struct CourseStepView {
-    pub id: String,
-    pub title: String,
-    pub kind: String,
-    pub status: String,
-}
-
-/// Snapshot courant du plan de cours.
-#[derive(Debug, Clone)]
-pub struct CourseSnapshot {
-    pub title: String,
-    pub steps: Vec<CourseStepView>,
-    pub summary: String,
-}
-
 /// Paramètres de démarrage (CLI / env).
 #[derive(Debug, Clone)]
 pub struct AppConfig {
@@ -336,8 +319,6 @@ pub struct AppState {
     pub collapsed_phases: HashSet<usize>,
     /// Dernier état `todo_write` (panneau live).
     pub todo_snapshot: Option<TodoSnapshot>,
-    /// Dernier plan de cours (`course_plan_write`).
-    pub course_snapshot: Option<CourseSnapshot>,
     /// Serveurs MCP configurés (panneau live).
     pub mcp_snapshot: Option<crate::engine::McpPanelSnapshot>,
     /// Onboarding premier lancement.
@@ -478,7 +459,6 @@ impl AppState {
             expanded_tools: HashSet::new(),
             collapsed_phases: HashSet::new(),
             todo_snapshot: None,
-            course_snapshot: None,
             mcp_snapshot: None,
             onboarding: None,
             ai_server: None,
@@ -537,7 +517,6 @@ impl AppState {
         self.expanded_tools.clear();
         self.collapsed_phases.clear();
         self.todo_snapshot = None;
-        self.course_snapshot = None;
         self.status_notices.clear();
         self.active_bash = None;
         self.hook_progress = None;
@@ -560,22 +539,9 @@ impl AppState {
         self.todo_snapshot = Some(TodoSnapshot { items, summary });
     }
 
-    /// Met à jour le panneau cours depuis un output `course_plan_write`.
-    pub fn apply_course_plan_output(&mut self, output: &Value) {
-        let Some((title, steps, summary)) = parse_course_plan(output) else {
-            return;
-        };
-        self.course_snapshot = Some(CourseSnapshot {
-            title,
-            steps,
-            summary,
-        });
-    }
-
-    /// Reconstruit todos + plan cours depuis le fil (rejeu transcript).
+    /// Reconstruit les todos depuis le fil (rejeu transcript).
     pub fn rebuild_side_panels_from_entries(&mut self) {
         self.todo_snapshot = None;
-        self.course_snapshot = None;
         let todo_outputs: Vec<(String, Value)> = self
             .entries
             .iter()
@@ -594,10 +560,8 @@ impl AppState {
             })
             .collect();
         for (name, output) in todo_outputs {
-            match name.as_str() {
-                "todo_write" => self.apply_todo_output(&output),
-                "course_plan_write" => self.apply_course_plan_output(&output),
-                _ => {}
+            if name == "todo_write" {
+                self.apply_todo_output(&output);
             }
         }
     }
@@ -1215,38 +1179,6 @@ fn parse_todo_items(output: &Value) -> Option<Vec<TodoItemView>> {
         });
     }
     Some(items)
-}
-
-fn parse_course_plan(output: &Value) -> Option<(String, Vec<CourseStepView>, String)> {
-    let title = output
-        .get("courseTitle")
-        .or_else(|| output.get("course_title"))
-        .and_then(Value::as_str)?
-        .to_string();
-    let steps_arr = output.get("steps")?.as_array()?;
-    let mut steps = Vec::new();
-    for s in steps_arr {
-        steps.push(CourseStepView {
-            id: s.get("id").and_then(Value::as_str).unwrap_or("?").to_string(),
-            title: s.get("title").and_then(Value::as_str).unwrap_or("?").to_string(),
-            kind: s
-                .get("kind")
-                .and_then(Value::as_str)
-                .unwrap_or("lesson")
-                .to_string(),
-            status: s
-                .get("status")
-                .and_then(Value::as_str)
-                .unwrap_or("pending")
-                .to_string(),
-        });
-    }
-    let summary = output
-        .get("summary")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
-    Some((title, steps, summary))
 }
 
 impl Default for AppState {

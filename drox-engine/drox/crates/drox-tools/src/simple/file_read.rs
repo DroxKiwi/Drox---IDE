@@ -13,17 +13,21 @@ use crate::error::ToolError;
 use crate::path_util::resolve_under_workspace;
 use crate::tool::Tool;
 
-/// Lecture « tête de fichier » : même plafond qu’historiquement.
-const MAX_BYTES_FULL: u64 = 512 * 1024;
-/// Borne sur le nombre de lignes renvoyées en mode plage (1-based inclusif).
+/// Borne sur le nombre de lignes renvoyées (fenêtre par défaut et mode plage).
 const MAX_RANGE_LINES: u32 = 400;
-/// Borne sur la taille du fragment renvoyé en mode plage.
-const MAX_RANGE_OUTPUT_BYTES: usize = 128 * 1024;
+/// Le fragment renvoyé tient dans le plafond lecture (8 Ko), avant le tour suivant.
+const MAX_RANGE_OUTPUT_BYTES: usize = 8 * 1024;
+/// Plusieurs chemins dans un seul appel. Au-delà, le modèle découpe.
+const MAX_PATHS: usize = 8;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct FileReadInput {
-    /// Chemin relatif au workspace, ou absolu (y compris hors workspace — lecture seule).
-    pub path: String,
+    /// Un chemin. Pour plusieurs fichiers, utiliser `paths` (max 8). Lecture seule, y compris hors workspace.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// Plusieurs chemins dans le même appel. Chaque fichier suit la fenêtre par défaut (pas de plage).
+    #[serde(default)]
+    pub paths: Vec<String>,
     /// Première ligne à inclure (**1-based**). Si renseignée, `end_line` doit l’être aussi.
     #[serde(default)]
     pub start_line: Option<u32>,
@@ -44,6 +48,9 @@ struct FileReadOutput {
     end_line: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lines_returned: Option<u32>,
+    /// Prochaine ligne 1-based si la fenêtre par défaut n’a pas tout le fichier.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next_start_line: Option<u32>,
 }
 
 pub struct FileReadTool;
@@ -68,72 +75,141 @@ impl Tool for FileReadTool {
 
     async fn execute(&self, ctx: &ToolContext, input: Value) -> Result<Value, ToolError> {
         let args: FileReadInput = serde_json::from_value(input)?;
-        // P1 dogfood: read-only may always leave the workspace; writes stay gated by the toggle.
-        let resolved = resolve_under_workspace(
-            &ctx.effective_workspace(),
-            &args.path,
-            true,
-        )?;
-        ctx.deny_if_drox_ignored(&resolved)?;
-        let meta = fs::metadata(&resolved)
-            .await
-            .map_err(|e| ToolError::io(resolved.clone(), e))?;
-        if !meta.is_file() {
+        let mut requested: Vec<String> = Vec::new();
+        if let Some(path) = args.path.as_ref().map(|p| p.trim()).filter(|p| !p.is_empty()) {
+            requested.push(path.to_string());
+        }
+        for path in &args.paths {
+            let trimmed = path.trim();
+            if !trimmed.is_empty() && !requested.iter().any(|p| p == trimmed) {
+                requested.push(trimmed.to_string());
+            }
+        }
+        if requested.is_empty() {
+            return Err(ToolError::invalid_args(
+                "file_read: fournir `path` ou `paths`.",
+            ));
+        }
+        if requested.len() > MAX_PATHS {
             return Err(ToolError::invalid_args(format!(
-                "not a regular file: {resolved}",
+                "file_read: {MAX_PATHS} chemins maximum par appel.",
             )));
         }
-        let len = meta.len();
-        if let Some(media_type) = crate::media::media_type_for_path(resolved.as_str()) {
-            return Ok(crate::media::media_fiche(&resolved, len, media_type));
+        if requested.len() > 1 && (args.start_line.is_some() || args.end_line.is_some()) {
+            return Err(ToolError::invalid_args(
+                "file_read: `start_line` / `end_line` seulement pour un seul chemin.",
+            ));
         }
-
-        match (args.start_line, args.end_line) {
-            (None, None) => read_full(&resolved, len).await,
-            (Some(start), Some(end)) => {
-                if start == 0 {
-                    return Err(ToolError::invalid_args(
-                        "file_read: `start_line` doit être ≥ 1 (numérotation 1-based).",
-                    ));
-                }
-                if end < start {
-                    return Err(ToolError::invalid_args(
-                        "file_read: `end_line` doit être ≥ `start_line`.",
-                    ));
-                }
-                let n_lines = end - start + 1;
-                if n_lines > MAX_RANGE_LINES {
-                    return Err(ToolError::invalid_args(format!(
-                        "file_read: fenêtre trop large ({n_lines} lignes, max {MAX_RANGE_LINES}). \
-                         Réduis la plage ou découpe en plusieurs appels.",
-                    )));
-                }
-                read_line_range(&resolved, len, start, end).await
+        if requested.len() == 1 {
+            return read_one(ctx, &requested[0], args.start_line, args.end_line).await;
+        }
+        let mut files = Vec::with_capacity(requested.len());
+        for path in &requested {
+            match read_one(ctx, path, None, None).await {
+                Ok(value) => files.push(value),
+                Err(err) => files.push(serde_json::json!({
+                    "path": path,
+                    "error": err.to_string(),
+                })),
             }
-            _ => Err(ToolError::invalid_args(
-                "file_read: fournir **les deux** `start_line` et `end_line`, ou aucun des deux.",
-            )),
         }
+        Ok(serde_json::json!({ "files": files }))
     }
 }
 
-async fn read_full(resolved: &camino::Utf8Path, len: u64) -> Result<Value, ToolError> {
-    let truncated = len > MAX_BYTES_FULL;
-    let capped = len.min(MAX_BYTES_FULL);
-    let read_len = usize::try_from(capped).unwrap_or(0);
-    let bytes = fs::read(resolved)
+async fn read_one(
+    ctx: &ToolContext,
+    path: &str,
+    start_line: Option<u32>,
+    end_line: Option<u32>,
+) -> Result<Value, ToolError> {
+    let resolved = resolve_under_workspace(&ctx.effective_workspace(), path, true)?;
+    ctx.deny_if_drox_ignored(&resolved)?;
+    let meta = fs::metadata(&resolved)
+        .await
+        .map_err(|e| ToolError::io(resolved.clone(), e))?;
+    if !meta.is_file() {
+        return Err(ToolError::invalid_args(format!(
+            "not a regular file: {resolved}",
+        )));
+    }
+    let len = meta.len();
+    if let Some(media_type) = crate::media::media_type_for_path(resolved.as_str()) {
+        return Ok(crate::media::media_fiche(&resolved, len, media_type));
+    }
+
+    match (start_line, end_line) {
+        (None, None) => read_default_window(&resolved, len).await,
+        (Some(start), Some(end)) => {
+            if start == 0 {
+                return Err(ToolError::invalid_args(
+                    "file_read: `start_line` doit être ≥ 1 (numérotation 1-based).",
+                ));
+            }
+            if end < start {
+                return Err(ToolError::invalid_args(
+                    "file_read: `end_line` doit être ≥ `start_line`.",
+                ));
+            }
+            let n_lines = end - start + 1;
+            if n_lines > MAX_RANGE_LINES {
+                return Err(ToolError::invalid_args(format!(
+                    "file_read: fenêtre trop large ({n_lines} lignes, max {MAX_RANGE_LINES}). \
+                     Réduis la plage ou découpe en plusieurs appels.",
+                )));
+            }
+            read_line_range(&resolved, len, start, end).await
+        }
+        _ => Err(ToolError::invalid_args(
+            "file_read: fournir **les deux** `start_line` et `end_line`, ou aucun des deux.",
+        )),
+    }
+}
+
+/// Sans plage : les `MAX_RANGE_LINES` premières lignes, numérotées `N|texte`.
+async fn read_default_window(resolved: &camino::Utf8Path, len: u64) -> Result<Value, ToolError> {
+    let file = File::open(resolved.as_std_path())
         .await
         .map_err(|e| ToolError::io(resolved.to_owned(), e))?;
-    let slice = bytes.get(..read_len).unwrap_or(&bytes);
-    let content = String::from_utf8_lossy(slice).into_owned();
+    let reader = BufReader::new(file);
+    let mut lines = reader.lines();
+
+    let mut current: u32 = 0;
+    let mut out = String::new();
+    let mut truncated = false;
+    let mut count_returned: u32 = 0;
+    let mut next_start_line = None;
+
+    while let Some(line) = lines
+        .next_line()
+        .await
+        .map_err(|e| ToolError::io(resolved.to_owned(), e))?
+    {
+        current += 1;
+        if count_returned >= MAX_RANGE_LINES {
+            truncated = true;
+            next_start_line = Some(current);
+            break;
+        }
+        let addition = format!("{current}|{line}\n");
+        if out.len() + addition.len() > MAX_RANGE_OUTPUT_BYTES {
+            truncated = true;
+            next_start_line = Some(current);
+            break;
+        }
+        out.push_str(&addition);
+        count_returned += 1;
+    }
+
     let out = FileReadOutput {
         path: resolved.to_string(),
-        content,
+        content: out,
         truncated,
         size_bytes: len,
-        start_line: None,
-        end_line: None,
-        lines_returned: None,
+        start_line: (count_returned > 0).then_some(1),
+        end_line: (count_returned > 0).then_some(count_returned),
+        lines_returned: Some(count_returned),
+        next_start_line,
     };
     Ok(serde_json::to_value(out)?)
 }
@@ -167,13 +243,13 @@ async fn read_line_range(
         if current > end {
             break;
         }
-        out.push_str(&line);
-        out.push('\n');
-        count_returned += 1;
-        if out.len() > MAX_RANGE_OUTPUT_BYTES {
+        let addition = format!("{line}\n");
+        if out.len() + addition.len() > MAX_RANGE_OUTPUT_BYTES {
             truncated = true;
             break;
         }
+        out.push_str(&addition);
+        count_returned += 1;
     }
 
     if current < start {
@@ -190,6 +266,7 @@ async fn read_line_range(
         start_line: Some(start),
         end_line: Some(end),
         lines_returned: Some(count_returned),
+        next_start_line: None,
     };
     Ok(serde_json::to_value(out)?)
 }
@@ -213,9 +290,11 @@ mod tests {
             .execute_named("file_read", &ctx, json!({ "path": "hello.txt" }))
             .await
             .unwrap();
-        assert_eq!(out["content"], "world");
+        assert_eq!(out["content"], "1|world\n");
         assert_eq!(out["truncated"], false);
-        assert!(out["start_line"].is_null());
+        assert_eq!(out["start_line"], 1);
+        assert_eq!(out["end_line"], 1);
+        assert!(out.get("next_start_line").is_none());
     }
 
     #[tokio::test]
@@ -313,7 +392,7 @@ mod tests {
             )
             .await
             .unwrap();
-        assert_eq!(out["content"], "from outside");
+        assert_eq!(out["content"], "1|from outside\n");
     }
 
     #[tokio::test]
@@ -341,6 +420,52 @@ mod tests {
             .execute_named("file_read", &ctx, json!({ "path": "icon.svg" }))
             .await
             .unwrap();
-        assert_eq!(svg["content"], "<svg>mark</svg>");
+        assert_eq!(svg["content"], "1|<svg>mark</svg>\n");
+    }
+
+    #[tokio::test]
+    async fn default_window_stops_after_400_lines() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = camino::Utf8PathBuf::from_path_buf(tmp.path().to_path_buf()).unwrap();
+        let body = (1..=401).map(|n| format!("L{n}")).collect::<Vec<_>>().join("\n");
+        tokio::fs::write(root.join("long.txt"), body).await.unwrap();
+        let ctx = ToolContext::new(root, false);
+        let reg = ToolRegistry::with_simple_tools();
+        let out = reg
+            .execute_named("file_read", &ctx, json!({ "path": "long.txt" }))
+            .await
+            .unwrap();
+        assert_eq!(out["truncated"], true);
+        assert_eq!(out["lines_returned"], 400);
+        assert_eq!(out["start_line"], 1);
+        assert_eq!(out["end_line"], 400);
+        assert_eq!(out["next_start_line"], 401);
+        let content = out["content"].as_str().unwrap();
+        assert!(content.starts_with("1|L1\n"));
+        assert!(content.contains("\n400|L400\n"));
+        assert!(!content.contains("401|"));
+    }
+
+    #[tokio::test]
+    async fn reads_several_paths_in_one_call() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = camino::Utf8PathBuf::from_path_buf(tmp.path().to_path_buf()).unwrap();
+        tokio::fs::write(root.join("a.txt"), "alpha").await.unwrap();
+        tokio::fs::write(root.join("b.txt"), "beta").await.unwrap();
+        let ctx = ToolContext::new(root, false);
+        let reg = ToolRegistry::with_simple_tools();
+        let out = reg
+            .execute_named(
+                "file_read",
+                &ctx,
+                json!({ "paths": ["a.txt", "missing.txt", "b.txt"] }),
+            )
+            .await
+            .unwrap();
+        let files = out["files"].as_array().unwrap();
+        assert_eq!(files.len(), 3);
+        assert_eq!(files[0]["content"], "1|alpha\n");
+        assert!(files[1]["error"].as_str().unwrap().contains("missing.txt"));
+        assert_eq!(files[2]["content"], "1|beta\n");
     }
 }

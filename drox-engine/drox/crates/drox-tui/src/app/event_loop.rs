@@ -361,9 +361,6 @@ impl App {
                             if let Some(name) = self.tool_names.get(id) {
                                 match name.as_str() {
                                     "todo_write" => self.state.apply_todo_output(output),
-                                    "course_plan_write" => {
-                                        self.state.apply_course_plan_output(output)
-                                    }
                                     "exit_plan_mode" => {
                                         if let (Some(accepted), Some(response)) = (
                                             output.get("accepted").and_then(Value::as_bool),

@@ -56,7 +56,7 @@ mod todo_text_salvage;
 #[cfg(test)]
 mod tests;
 
-pub use config::{normalize_engine_profile, AgentConfig, EngineProfile};
+pub use config::{AgentConfig, EngineProfile};
 pub use run::{Agent, AgentStream};
 
 // Réexports minimaux pour `tests` (`use super::*`).

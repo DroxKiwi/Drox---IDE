@@ -147,9 +147,6 @@ export const enum DroxSetting {
 
 	NativeThinking = 'drox.nativeThinking',
 
-	/** 1.6.1 — moteur : `local-9b` | `local-27b` | `cloud-full`. Filé au run ; le moteur règle CORE, surface parent, clôture et gates. */
-	EngineProfile = 'drox.engine.profile',
-
 	Temperature = 'drox.temperature',
 
 	MaxTokens = 'drox.maxTokens',
@@ -579,22 +576,6 @@ export const droxConfigurationNode: IConfigurationNode = {
 
 			description: localize('drox.nativeThinking', 'Enable native thinking (`nativeThinking` in `agent.run`, Ollama `internal_reasoning` phase).'),
 
-		},
-
-		[DroxSetting.EngineProfile]: {
-			type: 'string',
-			enum: ['local-9b', 'local-27b', 'cloud-full'],
-			enumDescriptions: [
-				localize('drox.engine.profile.local9b', 'SLM — short instructions, engine-led sub-runs (default).'),
-				localize('drox.engine.profile.local27b', 'MLM — guided instructions, same sub-runs, richer parent.'),
-				localize('drox.engine.profile.cloudFull', 'LLM — full instruction set, full tool catalogue.'),
-			],
-			default: 'local-9b',
-			scope: ConfigurationScope.RESOURCE,
-			markdownDescription: localize(
-				'drox.engine.profile',
-				'**Instruction profile** (`engineProfile` on `agent.run`). Does not change model weights. SLM and MLM close a reply without tools and run tools one after another. LLM keeps the long protocol and the full tool catalogue.',
-			),
 		},
 
 		[DroxSetting.ConfirmFileWrites]: {

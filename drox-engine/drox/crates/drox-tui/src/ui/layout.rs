@@ -9,7 +9,7 @@ use ratatui::Frame;
 use crate::app::{AppPhase, AppState};
 use crate::engine::status_bar_snapshot::StatusBarSnapshot;
 use crate::engine::VimComposer;
-use crate::widgets::{ai_server_dialog, composer, composer_help, composer_suggestions, copy_selector, course_panel, mcp_panel, message_log, onboarding, prompt_modal, rewind_selector, scroll_viewer_widget as scroll_viewer, search_bar, slash_palette, status_bar_widget as status_bar, status_notices, theme_picker, toast, todo_panel, workspace_dialog};
+use crate::widgets::{ai_server_dialog, composer, composer_help, composer_suggestions, copy_selector, mcp_panel, message_log, onboarding, prompt_modal, rewind_selector, scroll_viewer_widget as scroll_viewer, search_bar, slash_palette, status_bar_widget as status_bar, status_notices, theme_picker, toast, todo_panel, workspace_dialog};
 
 pub fn draw(
     frame: &mut Frame,
@@ -25,7 +25,6 @@ pub fn draw(
     let area = frame.area();
     let notices_h = status_notices::desired_height(state);
     let todo_h = todo_panel::desired_height(state);
-    let course_h = course_panel::desired_height(state);
     let mcp_h = mcp_panel::desired_height(state);
     let mut constraints = vec![Constraint::Length(3)];
     if notices_h > 0 {
@@ -34,9 +33,6 @@ pub fn draw(
     constraints.push(Constraint::Min(5));
     if todo_h > 0 {
         constraints.push(Constraint::Length(todo_h));
-    }
-    if course_h > 0 {
-        constraints.push(Constraint::Length(course_h));
     }
     if mcp_h > 0 {
         constraints.push(Constraint::Length(mcp_h));
@@ -60,10 +56,6 @@ pub fn draw(
     idx += 1;
     if todo_h > 0 {
         todo_panel::render(frame, chunks[idx], state);
-        idx += 1;
-    }
-    if course_h > 0 {
-        course_panel::render(frame, chunks[idx], state);
         idx += 1;
     }
     if mcp_h > 0 {

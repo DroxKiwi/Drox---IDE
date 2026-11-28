@@ -68,33 +68,9 @@ impl Agent {
         let mut disk_dirty = false;
         let mut did_compact = false;
 
-        if let Some(report) = policy.maybe_snip_hot_for_profile(
-            messages,
-            Some(self.ctx.workspace_root.as_ref()),
-            self.config.profile(),
-        ) {
-            let tokens_before = request_tokens;
-            load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens);
-            decision_policy = policy.with_decision_budget(load.decision_budget.clone());
-            request_tokens = load.estimate.request_tokens;
-            debug!(
-                marker = "c1.hot_snip",
-                tokens_before,
-                tokens_after = request_tokens,
-                tokens_freed = report.tokens_freed,
-                blocks_snipped = report.blocks_snipped,
-                message_tokens = load.estimate.message_tokens,
-                "dogfood: hot context snip applied (S-2/C1)"
-            );
-            disk_dirty = true;
-            tx.send(Ok(AgentEvent::ContextSnip {
-                tokens_freed: report.tokens_freed,
-                blocks_snipped: report.blocks_snipped,
-                tokens_used_after: request_tokens,
-            }))
-            .await
-            .map_err(|_| ())?;
-        }
+        // Les résultats naissent déjà bornés. Ne pas réécrire un tool_result
+        // déjà dans l'historique : le préfixe (système, schémas, tours passés)
+        // reste identique d'un tour à l'autre.
 
         let mut state = load.warning_state();
         if !state.above_autocompact {

@@ -298,29 +298,6 @@ pub fn unfinished_todos_prompt(pending: u64, in_progress: u64) -> String {
 	)
 }
 
-pub const UNFINISHED_COURSE_PLAN_ENTRY: PromptEntry = PromptEntry {
-	id: "gates.unfinished_course_plan",
-	intent: PromptIntent::Rescue,
-	strength: PromptStrength::MustText,
-	audience: PromptAudience::Parent,
-	when: "done_with_open_course_plan",
-	topics: &["done", "professor", "course_plan"],
-	claims: &["professor.done_requires_closed_plan=true"],
-	body: "UNFINISHED COURSE PLAN — dynamic body (pending / active)",
-};
-
-pub fn unfinished_course_plan_prompt(pending: u64, active: u64) -> String {
-	format!(
-		"You emitted `[phase: done]` but your most recent `course_plan_write` still has \
-         {pending} step(s) in `pending` and {active} in `active`. Update the **course plan** \
-         (`mastered` / `skipped`) or continue teaching the active step before closing.\n\
-         \n\
-         - If the learner finished the step: `course_plan_write` with that step `mastered`, \
-         next step `active`, then `[phase: answering]` + `[phase: done]` if you wait for them.\n\
-         - If work remains: do NOT close — continue `[phase: teach]` / `[phase: exercise]`."
-	)
-}
-
 pub const RUN_OBJECTIVE_ENTRY: PromptEntry = PromptEntry {
 	id: "gates.run_objective",
 	intent: PromptIntent::Constraint,

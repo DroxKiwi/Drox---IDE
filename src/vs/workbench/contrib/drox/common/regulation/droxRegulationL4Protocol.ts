@@ -10,38 +10,17 @@
  * Wrappers read `getModule('L4')` only — no scoring here.
  */
 
-import { DroxEngineProfileId } from '../droxEngineProfile.js';
 import { DroxRegulationL4Module, DroxRegulationModule } from './droxRegulationTypes.js';
 
 const ANNEX: Readonly<Record<DroxRegulationL4Module, string | undefined>> = {
 	/** Soft: no extra reminder (engine gates only). */
 	soft: undefined,
-	/** Default: hard todo gate still exists; the run ends without a tool call. */
+	/** Default: same close as the engine. Plan is optional. */
 	normal:
-		'Protocol: before any mutating tool (`file_edit`, `file_write`, `notebook_edit`, `delete_path`, mutating bash), call `todo_write` with at least one item in this run. A reply with no tool call ends the run.',
-	/** Strict: phases + todos. Same close as the engine. No testing phase. */
+		'A reply with no tool call ends the run. `todo_write` is optional. An open todo does not keep the run open. Do not write a done marker.',
+	/** Strict: if a plan was opened, keep it current. Close is still the engine rule. */
 	strict:
-		'Strict protocol: (1) Use honest `[phase: …]` markers when structuring non-trivial work. (2) Before ANY mutation (`file_edit`, `file_write`, `notebook_edit`, `delete_path`, mutating bash), you MUST have called `todo_write` this run. (3) Update todos as you go. A reply with no tool call ends the run; open todos may get one reminder first.',
-};
-
-/** `local-27b` : a reply without tools closes the run — no `[phase: done]` wording. */
-const LOCAL_ANNEX: Readonly<Record<DroxRegulationL4Module, string | undefined>> = {
-	soft: undefined,
-	normal:
-		'Protocol: prefer `todo_write` to track multi-step work; update it as you go.',
-	strict:
-		'Strict protocol: (1) Before ANY mutation (`file_edit`, `file_write`, `notebook_edit`, `delete_path`, mutating bash), call `todo_write` this run. (2) Update todos as you go; mark all completed/cancelled before your final reply.',
-};
-
-/**
- * `local-9b` : the detailed plan rule lives in the CORE. The normal annex stays
- * empty so it does not repeat a vaguer "update as you go".
- */
-const LOCAL_9B_ANNEX: Readonly<Record<DroxRegulationL4Module, string | undefined>> = {
-	soft: undefined,
-	normal: undefined,
-	strict:
-		'Strict protocol: (1) Before ANY mutation (`file_edit`, `file_write`, `notebook_edit`, `delete_path`, mutating bash), call `todo_write` this run with every step (one `in_progress`, the rest `pending`). (2) Update that same list as you go; mark all completed/cancelled before your final reply.',
+		'A reply with no tool call ends the run. If you opened a `todo_write` list, update it as you go and mark items completed or cancelled before the final reply. An open todo does not keep the run open. Do not write a done marker.',
 };
 
 /** Narrow `getModule('L4')` (union) to an L4 module; unknown → normal. */
@@ -58,21 +37,16 @@ export function asDroxRegulationL4Module(module: DroxRegulationModule): DroxRegu
 
 export function droxRegulationL4ProtocolAnnex(
 	module: DroxRegulationL4Module,
-	profile: DroxEngineProfileId = 'cloud-full',
 ): string | undefined {
-	if (profile === 'local-9b') {
-		return LOCAL_9B_ANNEX[module];
-	}
-	return profile === 'cloud-full' ? ANNEX[module] : LOCAL_ANNEX[module];
+	return ANNEX[module];
 }
 
 /** Prepend L4 annex to the system supplement when present. */
 export function applyDroxRegulationL4Protocol(
 	module: DroxRegulationL4Module,
 	system: string | undefined,
-	profile: DroxEngineProfileId = 'cloud-full',
 ): string | undefined {
-	const annex = droxRegulationL4ProtocolAnnex(module, profile);
+	const annex = droxRegulationL4ProtocolAnnex(module);
 	const body = system?.trim();
 	if (!annex) {
 		return body || undefined;

@@ -37,7 +37,7 @@ import { asFileChangeHostMessage } from '../../common/droxFileChange.js';
 import { DroxHostToWebviewMessage } from '../droxChatBridge.js';
 import { extractAgentNotificationRunId } from '../droxChatAgentEvents.js';
 
-const SKIP_TOOL_UI = new Set(['course_plan_write', 'scope_defer', 'delegate_executor']);
+const SKIP_TOOL_UI = new Set(['scope_defer', 'delegate_executor']);
 
 export interface IDroxAgentsChatProgressSink {
 	(parts: IChatProgress[]): void;

@@ -260,10 +260,10 @@ pub const MICRO_ACT_WRITE_ENTRY: PromptEntry = PromptEntry {
 	body: MICRO_ACT_WRITE_NUDGE,
 };
 
-/// **D4** — après `ask_user_question` réussi : transition soft skeleton / mutate.
+/// **D4** — après `ask_user_question` réussi : agir, sans redemander.
 pub const POST_ASK_ACTING_NUDGE: &str = "POST-ASK — soft micro (not a hard gate)\n\
-    User answered. Prefer act now: skeleton `file_write` then `file_edit` by section \
-    (or apply the decision). Do not re-inventory or re-ask unless a new blocker. Tools free.";
+    User answered. Prefer act now: one `file_write` or `file_edit` for the decision. \
+    Split a write only when the content is too large for one call. Do not re-inventory or re-ask unless a new blocker. Tools free.";
 
 pub const POST_ASK_ACTING_ENTRY: PromptEntry = PromptEntry {
 	id: "runtime.post_ask_acting",
@@ -281,8 +281,9 @@ mod post_ask_tests {
 	use super::*;
 
 	#[test]
-	fn post_ask_nudge_mentions_skeleton() {
-		assert!(POST_ASK_ACTING_NUDGE.contains("skeleton"));
+	fn post_ask_nudge_prefers_one_write() {
+		assert!(POST_ASK_ACTING_NUDGE.contains("one `file_write`"));
+		assert!(!POST_ASK_ACTING_NUDGE.contains("skeleton"));
 		assert!(POST_ASK_ACTING_NUDGE.contains("not a hard gate"));
 		assert_eq!(POST_ASK_ACTING_ENTRY.id, "runtime.post_ask_acting");
 	}
@@ -348,7 +349,7 @@ pub const EXPLORE_COVERED_REREAD_NUDGE: &str =
     You `file_read` a path already covered by the last Explore (source in `paths_read` \
     or an Explore kind file under `.drox/subagents/…`) — re-inflates context.\n\
     **Preferred:** trust `artifacts_inline` / retry `explore_artifact_read` once — then \
-    skeleton `file_write` / `file_edit`. Do **not** range-read kind `.md` blobs. Tools free.";
+    `file_write` or `file_edit`. Do **not** range-read kind `.md` blobs. Tools free.";
 
 pub const EXPLORE_COVERED_REREAD_ENTRY: PromptEntry = PromptEntry {
 	id: "runtime.explore_covered_reread",
@@ -369,7 +370,7 @@ pub const POST_EXPLORE_STALL_READ_THRESHOLD: u32 = 1;
 
 pub const POST_EXPLORE_STALL_ACT_NUDGE: &str = "POST-EXPLORE STALL — soft (not a hard gate)\n\
     Explore already returned usable artefacts, but you keep reading instead of writing.\n\
-    **Preferred now:** skeleton `file_write` / `file_edit` from `artifacts_inline` — stop \
+    **Preferred now:** `file_write` or `file_edit` from `artifacts_inline` — stop \
     re-reading Explore blobs or covered sources. Tools free.";
 
 pub const POST_EXPLORE_STALL_ACT_ENTRY: PromptEntry = PromptEntry {

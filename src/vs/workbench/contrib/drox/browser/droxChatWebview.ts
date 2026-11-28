@@ -185,10 +185,6 @@ export function getDroxChatHtml(
 	const generalSettingsConnectionNotConfigured = localize('droxChatGeneralSettingsConnectionNotConfigured', 'Not configured');
 	const generalSettingsSectionBehavior = localize('droxChatGeneralSettingsSectionBehavior', 'Behavior');
 	const generalSettingsMaxIterations = localize('droxChatGeneralSettingsMaxIterations', 'Max iterations');
-	const rolePanelEngineProfileLabel = localize('droxChatRolePanelEngineProfile', 'Engine profile');
-	const rolePanelEngineProfileSmall = localize('droxChatRolePanelEngineProfileSmall', 'SLM');
-	const rolePanelEngineProfileCapable = localize('droxChatRolePanelEngineProfileCapable', 'MLM');
-	const rolePanelEngineProfileFull = localize('droxChatRolePanelEngineProfileFull', 'LLM');
 	const generalSettingsExploreMaxIterations = localize('droxChatGeneralSettingsExploreMaxIterations', 'Explore max iterations');
 	const generalSettingsSubagentsEnabled = localize('droxChatGeneralSettingsSubagentsEnabled', 'Explore sub-agents (task)');
 	const generalSettingsSubagentsExecutionThink = localize('droxChatGeneralSettingsSubagentsExecutionThink', 'Explore execution thinking');
@@ -304,18 +300,6 @@ ${DROX_NUM_CTX_CHOICES.map(v => `\t\t\t\t\t\t<option value="${v}">${formatDroxNu
 			</label>
 
 			<p class="role-model-panel-section-label">${rolePanelSectionAgent}</p>
-
-			<label class="role-model-field">
-
-				<span>${rolePanelEngineProfileLabel}</span>
-
-				<select id="role-model-panel-engine-profile" class="role-model-panel-select">
-					<option value="local-9b">${rolePanelEngineProfileSmall}</option>
-					<option value="local-27b">${rolePanelEngineProfileCapable}</option>
-					<option value="cloud-full">${rolePanelEngineProfileFull}</option>
-				</select>
-
-			</label>
 
 			<label class="role-model-field">
 

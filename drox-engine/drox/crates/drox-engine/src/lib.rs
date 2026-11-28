@@ -14,7 +14,7 @@
 //! - [`compaction`] — résumé persist + compaction live
 //! - [`memory`] — runtime mémoire de session + DTOs longue mémoire
 //! - [`tools`] — hooks / orchestration / progression d'outils
-//! - [`context_policy`], [`agent_permissions`], [`event`], [`professor`], [`subagent`]
+//! - [`context_policy`], [`agent_permissions`], [`event`], [`subagent`]
 //!
 //! ## Exemple
 //!
@@ -71,7 +71,7 @@ pub use tools::{
     partition_tool_calls, ToolCallBatch, DEFAULT_MAX_PARALLEL_TOOL_CALLS,
 };
 
-pub use agent::{normalize_engine_profile, Agent, AgentConfig, AgentStream, EngineProfile};
+pub use agent::{Agent, AgentConfig, AgentStream, EngineProfile};
 pub use compaction::{
     choose_live_compact_split_idx, compact_until_budget, format_compact_checkpoint, summarize_run,
     try_live_compact, CompactionConfig, CHECKPOINT_MAX_CHARS, LIVE_COMPACT_MAX_PASSES,

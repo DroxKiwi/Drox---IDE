@@ -13,6 +13,10 @@ use crate::tool::Tool;
 
 const MAX_MATCHES: usize = 300;
 const MAX_FILE_BYTES: u64 = 512 * 1024;
+/// Le JSON renvoyé tient dans le plafond lecture (8 Ko).
+const MAX_RESULT_BYTES: usize = 8 * 1024;
+/// Lignes de contexte de chaque côté du match, pour un `file_edit` sans relecture.
+const SNIPPET_CONTEXT: usize = 2;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct GrepInput {
@@ -131,15 +135,27 @@ impl Tool for GrepTool {
                 continue;
             }
             let text = String::from_utf8_lossy(&bytes);
-            for (idx, line) in text.lines().enumerate() {
+            let lines: Vec<&str> = text.lines().collect();
+            for (idx, line) in lines.iter().enumerate() {
                 let line_no = (idx + 1) as u64;
                 if re.is_match(line) {
+                    let from = idx.saturating_sub(SNIPPET_CONTEXT);
+                    let to = (idx + SNIPPET_CONTEXT + 1).min(lines.len());
+                    let snippet = lines[from..to]
+                        .iter()
+                        .enumerate()
+                        .map(|(i, text)| format!("{}|{text}", from + i + 1))
+                        .collect::<Vec<_>>()
+                        .join("\n");
                     matches.push(json!({
                         "path": utf8_path.as_str(),
                         "line_number": line_no,
                         "line": line,
+                        "snippet": snippet,
                     }));
-                    if matches.len() >= MAX_MATCHES {
+                    if matches.len() >= MAX_MATCHES
+                        || serde_json::to_string(&matches).map(|s| s.len()).unwrap_or(0) >= MAX_RESULT_BYTES
+                    {
                         truncated = true;
                         break 'outer;
                     }
@@ -174,6 +190,11 @@ mod tests {
         let arr = out["matches"].as_array().unwrap();
         assert_eq!(arr.len(), 1);
         assert!(arr[0]["line"].as_str().unwrap().contains("let x"));
+        assert_eq!(arr[0]["line_number"], 2);
+        let snippet = arr[0]["snippet"].as_str().unwrap();
+        assert!(snippet.contains("1|fn main() {"));
+        assert!(snippet.contains("2|    let x = 1;"));
+        assert!(snippet.contains("3|}"));
     }
 
     #[tokio::test]

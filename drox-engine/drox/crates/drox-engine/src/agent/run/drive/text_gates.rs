@@ -48,11 +48,11 @@ use super::super::super::nudges::{
     DOC_INGESTION_EXPLORE_ANNEX, DONE_ONLY_NUDGE_PROMPT, EXPLORE_ARTIFACT_READ_FAIL_NUDGE,
     EXPLORE_COVERED_REREAD_NUDGE, EXPLORE_RESCUE_PARENT_READ_NUDGE,
     INTENT_ONLY_WRITE_EXAMPLE_NUDGE_PROMPT, INTENT_ONLY_WRITE_MAX_NUDGES,
-    INTENT_ONLY_WRITE_NUDGE_PROMPT, LOCAL_EMPTY_TURN_NUDGE, LOCAL_EXPLORE_KICKOFF_NUDGE,
-    LOCAL_FINAL_ANSWER_PROMPT, LOCAL_SOFT_CLOSE_CHECK_NUDGE, LOCAL_TEXTUAL_TOOL_NUDGE,
-    LOCAL_TEXTUAL_TOOL_TOOLS_OFF_NUDGE, LOOP_DETECTED_NUDGE_PROMPT, LOOP_FORCE_CONCLUDE_PROMPT,
+    INTENT_ONLY_WRITE_NUDGE_PROMPT, EMPTY_TURN_NUDGE,
+    FINAL_ANSWER_PROMPT, SOFT_CLOSE_CHECK_NUDGE, TEXTUAL_TOOL_NUDGE,
+    TEXTUAL_TOOL_TOOLS_OFF_NUDGE, LOOP_DETECTED_NUDGE_PROMPT, LOOP_FORCE_CONCLUDE_PROMPT,
     LOOP_TOOL_FAMILY_NUDGE_PROMPT, MAX_CONSECUTIVE_ASK_USER_QUESTION_FAILURES,
-    MICRO_ACT_WRITE_NUDGE, MISSING_ANSWERING_PROMPT, NUDGE_PROMPT, PARENT_HEAVY_READ_NUDGE,
+    MICRO_ACT_WRITE_NUDGE, NUDGE_PROMPT, PARENT_HEAVY_READ_NUDGE,
     PARENT_HEAVY_READ_NUDGE_THRESHOLD, PARENT_HEAVY_READ_PREFIX, POST_ASK_ACTING_NUDGE,
     POST_EXPLORE_STALL_ACT_NUDGE, POST_EXPLORE_STALL_READ_THRESHOLD, POST_MERGE_CLOSURE_NUDGE,
     REPEATED_FILE_READ_NUDGE, REPEATED_FILE_READ_NUDGE_THRESHOLD, ROTATING_FILE_READ_NUDGE,
@@ -60,10 +60,10 @@ use super::super::super::nudges::{
     WORK_WITHOUT_PLAN_NUDGE, WORK_WITHOUT_PLAN_NUDGE_THRESHOLD, WORK_WITHOUT_PLAN_PREFIX,
     ask_user_question_loop_nudge, context_load_nudge, drop_stale_step_explore_reminders,
     drop_step_by_step_heads_up, drop_system_with_prefix, explore_incomplete_nudge,
-    reply_has_textual_tool_call_outside_code_fences, run_objective_done_nudge,
+    reply_has_textual_tool_call_outside_code_fences,
     run_objective_system_block,
     step_by_step_todo_nudge, step_explore_kickoff_nudge, step_skips_explore_kickoff,
-    step_without_explore_nudge, unfinished_todos_prompt,
+    step_without_explore_nudge,
 };
 use super::super::super::phase::{counts_as_pre_plan_activity, user_blocks_plain_text};
 use super::super::super::session_intent::{SessionFrames, classify_session_user_intent};
@@ -134,7 +134,7 @@ impl Agent {
         if st.engine_closure && outcome.tool_calls.is_empty() {
             let reply = outcome.text.trim();
             if reply.is_empty() && st.local_soft_close_check_sent && !st.final_answer_forced {
-                debug!("local-27b — empty turn after soft close, previous reply stands");
+                debug!("empty turn after close, previous reply stands");
                 if let Err(e) = self
                     .flush_transcript(&st.messages, &mut st.transcript_cursor)
                     .await
@@ -155,9 +155,9 @@ impl Agent {
             // Un tour vide reste vide même si `[phase: done]` est déjà écrit :
             // le marqueur ne remplace pas le texte du message. Une seule relance.
             if reply.is_empty() && !st.final_answer_forced && !st.local_empty_turn_nudge_sent {
-                debug!("local profile — empty turn, one-shot nudge");
+                debug!("empty turn, one-shot nudge");
                 st.local_empty_turn_nudge_sent = true;
-                st.messages.push(Message::system(LOCAL_EMPTY_TURN_NUDGE));
+                st.messages.push(Message::system(EMPTY_TURN_NUDGE));
                 if let Err(e) = self
                     .flush_transcript(&st.messages, &mut st.transcript_cursor)
                     .await
@@ -201,7 +201,7 @@ impl Agent {
                 final_answer_forced = st.final_answer_forced,
                 reply_chars = reply.len(),
                 saw_answering = outcome.saw_answering,
-                "local profile — engine closure (turn without tools)"
+                "engine closure (turn without tools)"
             );
             if reply.is_empty() {
                 emit_engine_closure(
@@ -228,81 +228,6 @@ impl Agent {
             let _ = tx
                 .send(Ok(AgentEvent::Stop {
                     reason: outcome.reason,
-                    usage: Usage::default(),
-                }))
-                .await;
-            return Turn::Stop;
-        }
-
-        // Done-driven completion + answering-before-done. `todo_write`
-        // n'est PAS exigé ici : les réponses purement conversationnelles
-        // (salutations, questions triviales) et les runs purement
-        // exploratoires (lecture sans mutation) ont le droit de clôturer
-        // sans liste de tâches. Si le modèle a touché un outil mutateur
-        // (file_edit / file_write / notebook_edit / delete_path / bash), la gate
-        // `MUTATING_TOOL_BEFORE_TODO_WRITE_BLOCKED` l'aura forcé à passer
-        // par `todo_write` AVANT — donc la liste existe forcément quand
-        // il y a eu du vrai travail, et la gate `unfinished_todos_prompt`
-        // ci-dessous garde la clôture propre.
-        // Un tool_call déjà émis doit être exécuté avant tout nouveau tour.
-        // Sinon la requête finit sur un assistant qui contient des tool_calls
-        // et le fournisseur répond 400 (« Cannot continue an assistant message… »).
-        if outcome.final_phase == Some(Phase::Done) && outcome.tool_calls.is_empty() {
-            if !st.seen_answering_in_run {
-                debug!("[phase: done] prématuré (answering absent) — nudge");
-                st.messages.push(Message::system(MISSING_ANSWERING_PROMPT));
-                if let Err(e) = self
-                    .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                    .await
-                {
-                    let _ = tx.send(Err(e)).await;
-                    return Turn::Stop;
-                }
-                return Turn::Next;
-            }
-            if st.last_todo_pending > 0 || st.last_todo_in_progress > 0 {
-                debug!(
-                    last_todo_pending = st.last_todo_pending,
-                    last_todo_in_progress = st.last_todo_in_progress,
-                    "[phase: done] avec to-do ouverte — nudge"
-                );
-                st.messages.push(Message::system(unfinished_todos_prompt(
-                    st.last_todo_pending,
-                    st.last_todo_in_progress,
-                )));
-                // Do NOT reset LoopDetector — repeated identical done attempts must abort.
-                if let Err(e) = self
-                    .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                    .await
-                {
-                    let _ = tx.send(Err(e)).await;
-                    return Turn::Stop;
-                }
-                return Turn::Next;
-            }
-            if self.config.run_objective.is_some() && !st.run_objective_reminder_sent {
-                if let Some(obj) = &self.config.run_objective {
-                    debug!("[phase: done] rappel objectif verrouillé (soft)");
-                    st.messages
-                        .push(Message::system(run_objective_done_nudge(obj)));
-                    st.run_objective_reminder_sent = true;
-                    if let Err(e) = self
-                        .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                        .await
-                    {
-                        let _ = tx.send(Err(e)).await;
-                        return Turn::Stop;
-                    }
-                    return Turn::Next;
-                }
-            }
-            debug!("[phase: done] après answering + todo_write clôturé — clôture propre");
-            self.maybe_persist_session(&st.messages, &st.memory_tracker, &tx)
-                .await;
-            let _ = tx
-                .send(Ok(AgentEvent::Stop {
-                    reason: outcome.reason,
-                    // `TurnUsage` déjà émis après `consume_stream` pour ce tour.
                     usage: Usage::default(),
                 }))
                 .await;

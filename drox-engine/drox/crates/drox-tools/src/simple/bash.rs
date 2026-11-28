@@ -24,7 +24,7 @@ use crate::tool::Tool;
 
 /// Cursor-like default when the model omits `timeout_ms`.
 const DEFAULT_TIMEOUT_MS: u64 = 60_000;
-const MAX_STREAM_BYTES: usize = 30 * 1024;
+const MAX_STREAM_BYTES: usize = 12 * 1024;
 const PROGRESS_INTERVAL_MS: u64 = 150;
 const TAIL_LINES: usize = 5;
 

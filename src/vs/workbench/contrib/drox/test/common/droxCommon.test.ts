@@ -91,6 +91,7 @@ import { replayTranscriptMessageRich } from '../../browser/droxSessionReplay.js'
 import { DroxHostToWebviewMessage } from '../../browser/droxChatBridge.js';
 import { IDroxChatAgentEventHost } from '../../browser/droxChatAgentEvents.js';
 import { buildAgentRunParams, effectiveMaxTokensForRun, IDroxLlmSettings, llmSettingsToEnv } from '../../common/droxRunSettings.js';
+import { DROX_ENGINE_PROFILE_DEFAULT } from '../../common/droxEngineProfile.js';
 import { DroxRunRevertService } from '../../electron-browser/droxRunRevertService.js';
 
 function mockLlmSettings(overrides: Partial<IDroxLlmSettings> = {}): IDroxLlmSettings {
@@ -118,7 +119,7 @@ function mockLlmSettings(overrides: Partial<IDroxLlmSettings> = {}): IDroxLlmSet
 		thinkingBudget: undefined,
 		nativeThinking: false,
 		llmParamsMuted: [],
-		engineProfile: 'local-9b',
+		engineProfile: DROX_ENGINE_PROFILE_DEFAULT,
 		...overrides,
 	};
 }

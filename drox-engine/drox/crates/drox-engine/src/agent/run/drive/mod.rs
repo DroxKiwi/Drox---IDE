@@ -210,7 +210,6 @@ impl Agent {
         let parent_heavy_read_nudge_sent = false;
         let doc_ingestion_annex_sent = false;
         let work_plan_frame_nudge_sent = false;
-        let local_explore_kickoff_sent = false;
         // Soft — work/doc + activité outils sans todo_write (one-shot).
         let pre_plan_activity_count: u32 = 0;
         let work_without_plan_nudge_sent = false;
@@ -310,7 +309,6 @@ impl Agent {
             parent_heavy_read_nudge_sent,
             doc_ingestion_annex_sent,
             work_plan_frame_nudge_sent,
-            local_explore_kickoff_sent,
             pre_plan_activity_count,
             work_without_plan_nudge_sent,
             last_in_progress_todo_id,

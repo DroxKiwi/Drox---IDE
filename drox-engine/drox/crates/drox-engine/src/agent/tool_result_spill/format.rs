@@ -88,19 +88,20 @@ pub(super) fn format_spill_stub_with_preview(
 	body: &str,
 	preview_max: usize,
 ) -> String {
+	let _ = path;
 	let preview_len = floor_char_boundary(body, preview_max);
 	let preview = &body[..preview_len];
+	let omitted = bytes.saturating_sub(preview_len);
 	let source_hint = source_path_from_body(body)
 		.map(|p| format!("Source: {p}\n"))
 		.unwrap_or_default();
-	// D1 : ne pas inciter file_read du spill (re-gonfle le contexte) ; la source reste lisible par plage.
 	format!(
 		"[drox: tool result for «{tool_name}» — LARGE OUTPUT SPILLED TO DISK]\n\
-         Full body ({bytes} bytes) written to: {path}\n\
+         Kept the first {preview_len} bytes. Omitted {omitted} bytes.\n\
          {source_hint}\
-         Preview (first {preview_len} bytes):\n{preview}\n\
-         Do NOT file_read the spill path. If you still need more of the original \
-         source, file_read it with start_line / end_line (a focused range)."
+         Preview:\n{preview}\n\
+         This is the copy for this turn. Do not look for a saved full output. \
+         If you still need more of the original source, file_read it with start_line / end_line."
 	)
 }
 
@@ -135,12 +136,13 @@ fn format_explore_delivery_spill_stub(
 	spill_path: &str,
 	value: &Value,
 ) -> String {
+	let _ = spill_path;
 	let mut lines = vec![
 		format!(
 			"[drox: tool result for «{tool_name}» — LARGE OUTPUT SPILLED TO DISK (Explore delivery)]"
 		),
-		format!("Full body ({bytes} bytes) written to: {spill_path}"),
-		"Do NOT file_read this spill path. Prefer kind paths below via explore_artifact_read, then act (file_write/file_edit).".into(),
+		format!("Omitted {bytes} bytes from this turn. Do not look for a saved full output."),
+		"Prefer kind paths below via explore_artifact_read, then act (file_write/file_edit).".into(),
 	];
 	if let Some(summary) = value.get("summary").and_then(|v| v.as_str()) {
 		let s: String = summary.chars().take(400).collect();
@@ -177,7 +179,6 @@ fn without_duplicate_tool_body(tool_name: &str, value: &Value) -> Value {
 	let drop_keys: &[&str] = match tool_name {
 		"file_edit" | "file_write" | "notebook_edit" => &["diff", "new_content", "content"],
 		"todo_write" => &["todos"],
-		"course_plan_write" => &["steps"],
 		"bash" => &["command", "description"],
 		_ => return value.clone(),
 	};
@@ -237,7 +238,7 @@ mod tests {
 	}
 
 	#[test]
-	fn todo_bash_and_course_plan_drop_echoed_request() {
+	fn todo_and_bash_drop_echoed_request() {
 		let todo = format_tool_result_for_llm(
 			"todo_write",
 			&json!({
@@ -249,19 +250,6 @@ mod tests {
 		);
 		assert!(todo.contains("summary"));
 		assert!(!todo.contains("faire"));
-
-		let plan = format_tool_result_for_llm(
-			"course_plan_write",
-			&json!({
-				"courseTitle": "Rust",
-				"steps": [{"id": "1", "title": "boucle"}],
-				"counts": {"pending": 1},
-				"summary": "1 step"
-			}),
-			Utf8Path::new("."),
-		);
-		assert!(plan.contains("Rust"));
-		assert!(!plan.contains("boucle"));
 
 		let bash = format_tool_result_for_llm(
 			"bash",

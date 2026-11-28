@@ -16,7 +16,6 @@ pub mod slash_palette;
 pub mod search_bar;
 pub mod status_bar_widget;
 pub mod status_notices;
-pub mod course_panel;
 pub mod theme_picker;
 pub mod mcp_panel;
 pub mod workspace_dialog;

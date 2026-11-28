@@ -286,8 +286,6 @@ impl LogEntry {
                     format_task_finish(id, output, *is_error)
                 } else if name == "todo_write" {
                     format_todo_write_finish(id, output, *is_error)
-                } else if name == "course_plan_write" {
-                    format_course_plan_write_finish(id, output, *is_error)
                 } else {
                     format_tool_finish(name, id, output, *is_error)
                 }
@@ -377,22 +375,6 @@ fn format_todo_write_finish(id: &ToolUseId, output: &Value, is_error: bool) -> V
         .and_then(Value::as_str)
         .unwrap_or("todos mis à jour");
     vec![format!("· todo_write ({id}) {summary}")]
-}
-
-fn format_course_plan_write_finish(
-    id: &ToolUseId,
-    output: &Value,
-    is_error: bool,
-) -> Vec<String> {
-    if is_error {
-        let body = serde_json::to_string(output).unwrap_or_else(|_| "{}".into());
-        return vec![format!("◂ course_plan_write ({id}) [erreur] {body}")];
-    }
-    let summary = output
-        .get("summary")
-        .and_then(Value::as_str)
-        .unwrap_or("plan de cours mis à jour");
-    vec![format!("· course_plan_write ({id}) {summary}")]
 }
 
 fn format_tool_finish(name: &str, id: &ToolUseId, output: &Value, is_error: bool) -> Vec<String> {

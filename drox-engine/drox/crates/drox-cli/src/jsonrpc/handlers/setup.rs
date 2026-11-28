@@ -185,7 +185,6 @@ pub(super) async fn build_agent_setup(
     log_ignored_ide_orchestration_fields(params);
 
     let (mode, policy) = build_permission_policy(params, &workspace)?;
-    let engine_profile = drox_engine::EngineProfile::parse(params.engine_profile.as_deref());
 
     // Kill-switch mémoire workspace (IDE `drox.memory.enabled`). Absent/`false`
     // = pas de MEMORY.md / listing archives / persist / tools mémoire.
@@ -200,11 +199,9 @@ pub(super) async fn build_agent_setup(
     };
     let base_system = merge_optional_system(params.system.clone(), mem_prefix);
     let mut base_system =
-        crate::prompts::prepend_core_system_prompt_for_profile(base_system, engine_profile);
-    if engine_profile == drox_engine::EngineProfile::CloudFull {
-        base_system.push_str("\n\n");
-        base_system.push_str(crate::prompts::CLOUD_FULL_SAME_MESSAGE_SUPPLEMENT);
-    }
+        crate::prompts::prepend_core_system_prompt(base_system);
+    base_system.push_str("\n\n");
+    base_system.push_str(crate::prompts::CLOUD_FULL_SAME_MESSAGE_SUPPLEMENT);
     if memory_enabled {
         // Sprint M1 — listing court des sessions archivées (≤ 10 entrées).
         let memory_listing =
@@ -279,7 +276,9 @@ pub(super) async fn build_agent_setup(
             kind = "native_thinking",
             "dogfood: session supplement appended (flag)"
         );
-        let thinking = crate::prompts::native_thinking_supplement_for_profile(engine_profile);
+        let thinking = crate::prompts::native_thinking_supplement_for_profile(
+            drox_engine::EngineProfile::CloudFull,
+        );
         match &mut system_merged {
             Some(s) => {
                 s.push_str("\n\n");
@@ -329,7 +328,9 @@ pub(super) async fn build_agent_setup(
             kind = "explore",
             "dogfood: session supplement appended (flag)"
         );
-        let supplement = crate::prompts::subagents_explore_supplement_for_profile(engine_profile);
+        let supplement = crate::prompts::subagents_explore_supplement_for_profile(
+            drox_engine::EngineProfile::CloudFull,
+        );
         match &mut system_merged {
             Some(s) => {
                 s.push_str("\n\n");
@@ -537,7 +538,7 @@ pub(super) async fn build_agent_setup(
                 || params.skip_user_turn.unwrap_or(false)
         }),
         explore_execution: false,
-        engine_profile: engine_profile.id().to_string(),
+        engine_profile: drox_engine::EngineProfile::CloudFull.id().to_string(),
         history_probe: params.history_probe.unwrap_or(false),
         run_capture,
         run_capture_path,

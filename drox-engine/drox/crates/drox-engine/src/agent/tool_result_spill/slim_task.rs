@@ -32,9 +32,7 @@ pub(crate) fn slim_task_tool_result_for_profile(value: &Value, profile: EnginePr
 	if let Some(Value::String(report)) = obj.get("report") {
 		if !report.trim().is_empty() {
 			obj.remove("artifacts_inline");
-			if profile == EngineProfile::Local9b {
-				obj.remove("artifacts");
-			}
+			let _ = profile;
 			obj.remove("report_path");
 			clamp_string_field(&mut obj, "report", TASK_REPORT_INLINE_MAX_CHARS);
 			clamp_string_field(&mut obj, "summary", TASK_SUMMARY_MAX_CHARS);

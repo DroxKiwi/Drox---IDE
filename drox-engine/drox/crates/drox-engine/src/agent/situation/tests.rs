@@ -49,8 +49,10 @@ fn upsert_replaces_without_duplicating() {
 		objective: Some("A".into()),
 		..Default::default()
 	};
-	assert!(upsert_situation_card(&mut msgs, &snap, 1));
+	assert!(upsert_situation_card(&mut msgs, &snap));
 	assert_eq!(msgs.len(), 3);
+	let prefix_before = msgs[0].clone();
+	let user_before = msgs[1].clone();
 	assert!(
 		!upsert_situation_card(
 			&mut msgs,
@@ -58,11 +60,12 @@ fn upsert_replaces_without_duplicating() {
 				objective: Some("B".into()),
 				..Default::default()
 			},
-			1
 		)
 	);
 	assert_eq!(msgs.len(), 3);
-	let text = match &msgs[1].content[0] {
+	assert_eq!(msgs[0], prefix_before);
+	assert_eq!(msgs[1], user_before);
+	let text = match &msgs[2].content[0] {
 		Content::Text { text } => text.as_str(),
 		_ => panic!("expected text"),
 	};

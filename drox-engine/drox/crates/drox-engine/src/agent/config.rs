@@ -69,50 +69,38 @@ pub struct AgentConfig {
     pub run_capture_path: Option<camino::Utf8PathBuf>,
 }
 
-/// Valeurs RPC / settings. Inconnu → `local-9b`.
-#[must_use]
-pub fn normalize_engine_profile(raw: Option<&str>) -> String {
-    EngineProfile::parse(raw).id().to_string()
-}
-
-/// Profil moteur typé. Les knobs n'allègent que le **parent** ; le child Explore est inchangé.
+/// Profil moteur typé. Un seul variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EngineProfile {
-    Local9b,
-    Local27b,
     CloudFull,
 }
 
 impl EngineProfile {
-    /// Inconnu / vide → `Local9b` (défaut produit).
+    /// Un champ `engine_profile` encore présent (réglage 1.6.10, client ancien) est ignoré.
+    /// Le run ne dépend pas de cette chaîne.
     #[must_use]
     pub fn parse(raw: Option<&str>) -> Self {
-        match raw.map(str::trim) {
-            Some("local-27b") => Self::Local27b,
-            Some("cloud-full") => Self::CloudFull,
-            _ => Self::Local9b,
-        }
+        let _ = raw;
+        Self::CloudFull
     }
 
     #[must_use]
     pub fn id(self) -> &'static str {
-        match self {
-            Self::Local9b => "local-9b",
-            Self::Local27b => "local-27b",
-            Self::CloudFull => "cloud-full",
-        }
+        let _ = self;
+        "cloud-full"
     }
 
-    /// `local-9b` / `local-27b` : clôture portée par le moteur, CORE allégé, `task` inline.
+    /// Plus de profil local : outils du tour groupés, catalogue parent complet.
     #[must_use]
     pub fn is_local(self) -> bool {
-        !matches!(self, Self::CloudFull)
+        let _ = self;
+        false
     }
 
-    /// Nudges « Prefer » orientés plan / merge Explore : coupés en `local-9b` seulement.
     #[must_use]
     pub fn plan_nudges(self) -> bool {
-        !matches!(self, Self::Local9b)
+        let _ = self;
+        true
     }
 
     /// Plus de gate dure « `todo_write` avant mutation ». Le plan reste un conseil,
@@ -127,54 +115,8 @@ impl EngineProfile {
     /// S'ajoute aux `disabledTools` IDE (régulation L2) : jamais de ré-activation.
     #[must_use]
     pub fn parent_tool_allowlist(self) -> Option<&'static [&'static str]> {
-        const LOCAL_9B: &[&str] = &[
-            "todo_write",
-            "file_read",
-            "grep",
-            "glob",
-            "file_edit",
-            "file_write",
-            "delete_path",
-            "bash",
-            "task",
-            "codebase_search",
-            "sdtcm_align",
-            "exit_plan_mode",
-            "project_rule_write",
-        ];
-        const LOCAL_27B: &[&str] = &[
-            "todo_write",
-            "file_read",
-            "grep",
-            "glob",
-            "file_edit",
-            "file_write",
-            "delete_path",
-            "copy_path",
-            "notebook_edit",
-            "bash",
-            "task",
-            "explore_artifact_read",
-            "codebase_search",
-            "sdtcm_align",
-            "exit_plan_mode",
-            "lsp",
-            "web_search",
-            "web_fetch",
-            "ask_user_question",
-            "workspace_map_read",
-            "memory_read",
-            "memory_list",
-            "session_note",
-            "project_rule_write",
-            "skill_list",
-            "skill_read",
-        ];
-        match self {
-            Self::Local9b => Some(LOCAL_9B),
-            Self::Local27b => Some(LOCAL_27B),
-            Self::CloudFull => None,
-        }
+        let _ = self;
+        None
     }
 
     /// Outil exposé au parent pour ce profil (MCP `mcp__*` toujours conservés).
@@ -219,7 +161,7 @@ impl Default for AgentConfig {
             session_intent_preclassified: true,
             explore_execution: false,
             // Struct par défaut (tests, child Explore) = protocole 1.6.0. Le défaut
-            // produit `local-9b` vient de `normalize_engine_profile` côté RPC / TUI.
+            // le champ RPC est ignoré : un seul comportement.
             engine_profile: EngineProfile::CloudFull.id().to_string(),
             history_probe: false,
             run_capture: false,
@@ -233,13 +175,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn normalize_engine_profile_defaults_and_aliases() {
-        assert_eq!(normalize_engine_profile(None), "local-9b");
-        assert_eq!(normalize_engine_profile(Some("")), "local-9b");
-        assert_eq!(normalize_engine_profile(Some("nope")), "local-9b");
-        assert_eq!(normalize_engine_profile(Some("local-9b")), "local-9b");
-        assert_eq!(normalize_engine_profile(Some("local-27b")), "local-27b");
-        assert_eq!(normalize_engine_profile(Some("cloud-full")), "cloud-full");
+    fn stale_engine_profile_string_is_ignored() {
+        assert_eq!(EngineProfile::parse(Some("local-9b")), EngineProfile::CloudFull);
+        assert_eq!(EngineProfile::parse(Some("local-27b")).id(), "cloud-full");
+        assert_eq!(EngineProfile::parse(None), EngineProfile::CloudFull);
     }
 
     #[test]
@@ -248,15 +187,11 @@ mod tests {
     }
 
     #[test]
-    fn local_9b_parent_surface_keeps_task_codebase_and_todo() {
-        let p = EngineProfile::Local9b;
-        for name in ["task", "codebase_search", "todo_write", "file_edit", "bash", "mcp__x__y"] {
+    fn parent_surface_is_uncapped() {
+        let p = EngineProfile::CloudFull;
+        for name in ["task", "session_compact", "web_fetch", "ask_user_question", "mcp__x__y"] {
             assert!(p.exposes_parent_tool(name), "{name}");
         }
-        for name in ["session_compact", "git_worktree_enter", "web_fetch", "explore_artifact_read"] {
-            assert!(!p.exposes_parent_tool(name), "{name}");
-        }
-        assert!(EngineProfile::Local27b.exposes_parent_tool("ask_user_question"));
-        assert!(EngineProfile::CloudFull.exposes_parent_tool("session_compact"));
+        assert!(p.parent_tool_allowlist().is_none());
     }
 }

@@ -59,8 +59,8 @@ fn format_spills_file_read_at_8kib() {
 		"full blob must not stay in the LLM message"
 	);
 	assert!(
-		formatted.contains("Do NOT file_read the spill path"),
-		"D1: spill stub must discourage re-read of the spill"
+		formatted.contains("Omitted"),
+		"the model must be told what was left out"
 	);
 	assert!(
 		formatted.contains("start_line / end_line"),
@@ -251,18 +251,11 @@ fn local_slim_task_keeps_inline_report() {
 		"artifacts": { "file_summaries": ".drox/subagents/s/e/file_summaries.md" },
 		"artifacts_inline": { "file_summaries": "- a.ts: entry" },
 	});
-	let slim9 = slim_task_tool_result_for_profile(&value, EngineProfile::Local9b);
-	let report = slim9.get("report").and_then(|v| v.as_str()).expect("report inline");
-	assert!(report.chars().count() <= TASK_REPORT_INLINE_MAX_CHARS + 1);
-	assert!(slim9.get("artifacts_inline").is_none());
-	assert!(slim9.get("artifacts").is_none());
-	let slim27 = slim_task_tool_result_for_profile(&value, EngineProfile::Local27b);
-	assert!(slim27.get("report").is_some());
-	assert!(slim27.get("artifacts").is_some());
 	let full = slim_task_tool_result_for_profile(&value, FULL);
-	assert!(full.get("report").is_some());
-	assert!(full.get("artifacts").is_some());
+	let report = full.get("report").and_then(|v| v.as_str()).expect("report inline");
+	assert!(report.chars().count() <= TASK_REPORT_INLINE_MAX_CHARS + 1);
 	assert!(full.get("artifacts_inline").is_none());
+	assert!(full.get("artifacts").is_some());
 }
 
 #[test]
@@ -276,7 +269,7 @@ fn local_hot_snip_preserves_report() {
 		"[drox: tool result for «task» — JSON below; this is NOT a user message]\n{serialized}"
 	);
 	let compact =
-		compact_explore_delivery_for_hot_snip(&wrapped, EngineProfile::Local9b).expect("compact");
+		compact_explore_delivery_for_hot_snip(&wrapped, FULL).expect("compact");
 	assert!(compact.contains("src/app/docs/page.tsx"));
 	assert!(!compact.contains("explore_artifact_read"));
 }
