@@ -192,7 +192,6 @@ mod heads_up_tests {
 		let mut messages = vec![
 			Message::system("You are Drox."),
 			Message::system("WORK WITHOUT PLAN — soft reminder\nno todo_write yet"),
-			Message::system("STOP flooding the parent with repeated reads."),
 			Message::user("continue"),
 		];
 		let mut cursor = messages.len();

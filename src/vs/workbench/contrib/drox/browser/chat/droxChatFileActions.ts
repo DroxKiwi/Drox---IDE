@@ -122,7 +122,7 @@ export async function openDroxWorkspaceFile(
 	outputService: IOutputService,
 	logService: ILogService,
 	filePath: string,
-	options: { preserveFocus?: boolean } = {},
+	options: { preserveFocus?: boolean; startLine?: number } = {},
 ): Promise<void> {
 	const safePath = sanitizePathForEditor(filePath);
 	if (!safePath) {
@@ -130,12 +130,17 @@ export async function openDroxWorkspaceFile(
 		logService.warn(`[Drox] openFile ignored (invalid path): ${filePath.slice(0, 120)}`);
 		return;
 	}
+	const startLine = Math.max(1, Math.floor(options.startLine ?? 1));
+	const selection: ITextEditorSelection | undefined = options.startLine
+		? { startLineNumber: startLine, startColumn: 1, endLineNumber: startLine, endColumn: 1 }
+		: undefined;
 	try {
 		await editorService.openEditor({
 			resource: URI.file(safePath),
 			options: {
 				pinned: true,
 				preserveFocus: options.preserveFocus === true,
+				...(selection ? { selection } : {}),
 			},
 		});
 	} catch (e) {
@@ -230,7 +235,7 @@ export function handleDroxFileMutationAfterToolFinish(
 				deps.outputService,
 				deps.logService,
 				change.path,
-				{ preserveFocus: true },
+				{ preserveFocus: true, startLine: change.revealLine },
 			);
 		} else if (change.applied) {
 			droxUiLogLine(

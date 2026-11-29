@@ -25,6 +25,8 @@ pub enum Role {
 pub enum Content {
     /// Texte brut.
     Text { text: String },
+    /// Raisonnement natif (canal thinking / `reasoning_content`). Rejoué au LLM.
+    Reasoning { text: String },
     /// Image attachée par l'utilisateur (input multimodal).
     ///
     /// `data` doit être la base64 *brute* (sans préfixe `data:...;base64,`).
@@ -49,6 +51,10 @@ pub enum Content {
 impl Content {
     pub fn text(text: impl Into<String>) -> Self {
         Self::Text { text: text.into() }
+    }
+
+    pub fn reasoning(text: impl Into<String>) -> Self {
+        Self::Reasoning { text: text.into() }
     }
 
     /// Construit un bloc image à partir d'un type MIME et d'une charge utile

@@ -72,6 +72,7 @@ import { IPathService } from '../../../../services/path/common/pathService.js';
 import { resolveDroxCodebaseForcePathPrefixesFromEditor } from '../codebase/droxCodebaseForceEditorPath.js';
 import { resolveDroxRulesContextPathsFromEditor } from '../rules/droxRulesContextFromEditor.js';
 import { resolveDroxAllowOutsideWorkspaceForRun } from '../chat/droxChatGeneralSettings.js';
+import { shouldAutoOpenModifiedFilePath } from '../../common/droxOpenModified.js';
 
 /** Derniers tours user chargés à l'ouverture (évite un modèle chat géant en prod). */
 const DROX_AGENTS_SESSION_INITIAL_TAIL_TURNS = 25;
@@ -108,6 +109,8 @@ class DroxAgentsChatSession implements IChatSession {
 export class DroxAgentsSessionHandler extends Disposable implements IChatSessionContentProvider {
 
 	private readonly _lastRunBySession = new Map<string, IDroxAgentsLastRunContext>();
+	/** Un invoke à la fois par session (évite run_1 + run_2 / stale run id). */
+	private readonly _activeInvokes = new Set<string>();
 
 	constructor(
 		@IChatAgentService private readonly chatAgentService: IChatAgentService,
@@ -264,6 +267,24 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 		progress: (parts: IChatProgress[]) => void,
 		token: CancellationToken,
 	): Promise<IChatAgentResult> {
+		const sessionKey = request.sessionResource.toString();
+		if (this._activeInvokes.has(sessionKey)) {
+			this.logService.warn('[Drox Agents] send ignored — run already active');
+			return {};
+		}
+		this._activeInvokes.add(sessionKey);
+		try {
+			return await this._invokeAgentLocked(request, progress, token);
+		} finally {
+			this._activeInvokes.delete(sessionKey);
+		}
+	}
+
+	private async _invokeAgentLocked(
+		request: IChatAgentRequest,
+		progress: (parts: IChatProgress[]) => void,
+		token: CancellationToken,
+	): Promise<IChatAgentResult> {
 		const workspacePath = request.workingDirectory?.fsPath
 			?? await this._resolveWorkspacePath(request.sessionResource);
 		if (!workspacePath) {
@@ -366,7 +387,30 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 			fileService: this.fileService,
 			runRevertService: this.runRevertService,
 			recordUiReplay: message => uiReplayRecorder.record(message),
-			onFileChangeApplied: change => this.sessionChangesBridge.notifyFileChange(request.sessionResource, change),
+			onFileChangeApplied: change => {
+				this.sessionChangesBridge.notifyFileChange(request.sessionResource, change);
+				if (!change.applied || !shouldAutoOpenModifiedFilePath(
+					this.configurationService,
+					change.path,
+					workspacePath,
+				)) {
+					return;
+				}
+				const line = Math.max(1, change.revealLine ?? 1);
+				void this.editorService.openEditor({
+					resource: URI.file(change.path),
+					options: {
+						pinned: true,
+						preserveFocus: true,
+						selection: {
+							startLineNumber: line,
+							startColumn: 1,
+							endLineNumber: line,
+							endColumn: 1,
+						},
+					},
+				});
+			},
 			// 1.5.17 — contrat TUI run-centric : fin de run = plus de plan session actif.
 			onAgentRunEnded: () => {
 				markDroxPlanArchivedForNextRun(engineSessionId);

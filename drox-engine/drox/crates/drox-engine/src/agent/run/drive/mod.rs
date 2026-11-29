@@ -347,9 +347,12 @@ impl Agent {
             round_tool_outputs: String::new(),
             last_turn_input_tokens: 0,
             context_overflow_retry_used: false,
+            ephemeral_instructions: Vec::new(),
+            instruction_delta: super::super::instruction_delta::InstructionDelta::new(),
         };
         for iter in 0..self.config.max_iterations {
             st.context_overflow_retry_used = false;
+            self.drain_background_results(&mut st);
             match self.pre_turn(iter, &mut st, &tx).await {
                 Turn::Stop => return,
                 Turn::Next => continue,
@@ -361,17 +364,32 @@ impl Agent {
                 LlmStep::Ready(outcome) => outcome,
             };
             match self.text_gates(&mut st, &tx, &mut outcome).await {
-                Turn::Stop => return,
+                Turn::Stop => {
+                    if self.wait_background_then_continue(&mut st).await {
+                        continue;
+                    }
+                    return;
+                }
                 Turn::Next => continue,
                 Turn::Proceed => {}
             }
             match self.run_tool_batches(&mut st, &tx, &mut outcome).await {
-                Turn::Stop => return,
+                Turn::Stop => {
+                    if self.wait_background_then_continue(&mut st).await {
+                        continue;
+                    }
+                    return;
+                }
                 Turn::Next => continue,
                 Turn::Proceed => {}
             }
             match self.after_tools(&mut st, &tx, &outcome).await {
-                Turn::Stop => return,
+                Turn::Stop => {
+                    if self.wait_background_then_continue(&mut st).await {
+                        continue;
+                    }
+                    return;
+                }
                 Turn::Next => continue,
                 Turn::Proceed => {}
             }
@@ -380,5 +398,40 @@ impl Agent {
         let _ = tx
             .send(Err(EngineError::MaxIterations(self.config.max_iterations)))
             .await;
+    }
+
+    fn drain_background_results(&self, st: &mut DriveState) {
+        let Some(hub) = st.ctx.background_jobs.clone() else {
+            return;
+        };
+        while let Some(job) = hub.pop() {
+            st.messages.push(Message::user(format!(
+                "<background-result kind=\"{}\" session_id=\"{}\">\n{}\n</background-result>",
+                job.kind, job.session_id, job.body
+            )));
+        }
+    }
+
+    async fn wait_background_then_continue(&self, st: &mut DriveState) -> bool {
+        let Some(hub) = st.ctx.background_jobs.clone() else {
+            return false;
+        };
+        let n = st.messages.len();
+        self.drain_background_results(st);
+        if st.messages.len() > n {
+            return true;
+        }
+        if !hub.has_running() {
+            return false;
+        }
+        if let Some(job) = hub.wait_pop().await {
+            st.messages.push(Message::user(format!(
+                "<background-result kind=\"{}\" session_id=\"{}\">\n{}\n</background-result>",
+                job.kind, job.session_id, job.body
+            )));
+            self.drain_background_results(st);
+            return true;
+        }
+        false
     }
 }

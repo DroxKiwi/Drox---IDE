@@ -58,6 +58,8 @@ import {
 	buildFileChangePayload,
 	buildProposedFileChangeFromToolArgs,
 	countDiffLines,
+	fileEditHunkDiff,
+	revealLineFromEdits,
 	enrichFileChangePayload,
 	resolveFileChangePayload,
 } from '../../common/droxFileChange.js';
@@ -320,6 +322,60 @@ suite('Drox — file change diff', () => {
 		assert.strictEqual(proposed!.proposed, true);
 		assert.ok(proposed!.diff.length > 0);
 		assert.ok(proposed!.added >= 1);
+		assert.strictEqual(proposed!.hunkCount, 1);
+		assert.ok(proposed!.diff.includes('@@ excerpt 1/1 @@'));
+	});
+
+	test('file_edit card counts hunks not the whole file', async () => {
+		const body = Array.from({ length: 300 }, (_, i) => `line-${i}`).join('\n');
+		const proposed = await buildProposedFileChangeFromToolArgs(
+			'C:/ws',
+			'file_edit',
+			{
+				path: 'src/app/globals.css',
+				edits: [
+					{ old_string: 'line-10', new_string: 'line-10-fixed' },
+					{ old_string: 'line-20', new_string: 'line-20-fixed' },
+				],
+			},
+			async () => body,
+		);
+		assert.ok(proposed);
+		assert.strictEqual(proposed!.hunkCount, 2);
+		assert.ok(proposed!.added < 20, `added=${proposed!.added}`);
+		assert.ok(proposed!.removed < 20, `removed=${proposed!.removed}`);
+		assert.ok(!proposed!.diff.includes('line-50'));
+		const hunkOnly = fileEditHunkDiff('globals.css', [
+			{ old_string: 'a', new_string: 'b' },
+		]);
+		assert.deepStrictEqual(countDiffLines(hunkOnly), { added: 1, removed: 1 });
+	});
+
+	test('resolveFileChangePayload prefers file_edit hunks over full-file out.diff', async () => {
+		const body = Array.from({ length: 300 }, (_, i) => `line-${i}`).join('\n');
+		const zip: string[] = ['--- f', '+++ f'];
+		for (const row of body.split('\n')) {
+			zip.push(` ${row}`);
+		}
+		const payload = await resolveFileChangePayload(
+			'C:/ws',
+			'file_edit',
+			{ applied: true, path: 'C:/ws/src/app/globals.css', diff: zip.join('\n') },
+			{
+				path: 'src/app/globals.css',
+				edits: [{ old_string: 'line-10', new_string: 'line-10-fixed' }],
+			},
+			{ applied: true },
+			undefined,
+			body,
+		);
+		assert.ok(payload);
+		assert.strictEqual(payload!.hunkCount, 1);
+		assert.ok(payload!.added < 5, `added=${payload!.added}`);
+		assert.ok(payload!.diff.includes('@@ excerpt 1/1 @@'));
+		assert.ok(!payload!.diff.includes('line-50'));
+		assert.strictEqual(payload!.revealLine, 11);
+		assert.strictEqual(revealLineFromEdits(body, [{ old_string: 'line-10', new_string: 'x' }]), 11);
 	});
 });
 
@@ -423,6 +479,13 @@ suite('Drox — file_edit applyEdits', () => {
 			{ old_string: 'aa', new_string: 'x', replace_all: true },
 		]);
 		assert.strictEqual(r, 'x bb x');
+	});
+
+	test('crlf and trailing space still match', () => {
+		const r = applyEdits('a\r\nhello \r\nb\r\n', [
+			{ old_string: 'hello\n', new_string: 'world\n' },
+		]);
+		assert.strictEqual(r, 'a\r\nworld\nb\r\n');
 	});
 });
 

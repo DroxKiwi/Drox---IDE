@@ -7,18 +7,7 @@ use crate::entry::{PromptAudience, PromptEntry, PromptIntent, PromptStrength};
 
 // ── Plan / todo gates ───────────────────────────────────────────────────────
 
-pub const MUTATING_TOOL_BEFORE_TODO_WRITE_BLOCKED: &str = "Blocked: you tried to call a \
-    **mutating** tool (`file_edit` / `file_write` / `notebook_edit` / `delete_path` / mutating `bash`) before any successful \
-    `todo_write` in this run. Planning is required before any mutation — the user \
-    wants to see your plan in the to-do widget BEFORE you start changing files or \
-    running write commands. Call `todo_write` first with at least one item describing \
-    what you're about to do, then retry your mutation. Read-only exploration \
-    (`glob`, `file_read`, `grep`, `lsp`, `web_*`, and inspect-only `bash` such as \
-    `git status` / `git log` / `ls` / `dir` / `ls|grep|awk` filters / `dir|findstr` / \
-    `cargo check`, and redirects to OS temp / outside the workspace) remains allowed \
-    before the plan. Do **not** call `todo_write` just to unlock inspect-only shell — \
-    only before real mutations (`git add`/`commit`, `rm`, `sed -i`, redirects into \
-    the workspace, …).";
+pub const MUTATING_TOOL_BEFORE_TODO_WRITE_BLOCKED: &str = "Mutation blocked by a disabled gate.";
 
 pub const MUTATING_TOOL_BEFORE_TODO_WRITE_ENTRY: PromptEntry = PromptEntry {
 	id: "blocks.mutating_before_todo",
@@ -53,11 +42,7 @@ pub const TODO_RECREATION_BLOCKED_ENTRY: PromptEntry = PromptEntry {
 };
 
 pub const SESSION_END_FORBIDDEN_FOR_MODEL: &str =
-	"session_end: this tool is not available from the model. Ending a session \
-     (new chat thread + long memory on the client) is reserved for the user \
-     `/session_end` command. To archive work: finish the todo list then \
-     `[phase: answering]` + `[phase: done]` — the engine already writes \
-     `.drox/memory/sessions/` automatically.";
+	"session_end is not a model tool. Finish the reply with no tool call. The engine stores the session.";
 
 pub const SESSION_END_FORBIDDEN_ENTRY: PromptEntry = PromptEntry {
 	id: "blocks.session_end_forbidden",
@@ -72,14 +57,8 @@ pub const SESSION_END_FORBIDDEN_ENTRY: PromptEntry = PromptEntry {
 
 // ── Protocol / hallucination ────────────────────────────────────────────────
 
-pub const PHASE_MARKER_MUST_BE_TEXT_NOT_TOOL: &str = "You tried to invoke a tool named \
-    `phase` (or similar) with JSON arguments like `{ \"done\": … }`. That is a \
-    misunderstanding: **phase markers are NOT tools**. They MUST appear as \
-    **plain text lines** in your assistant message — e.g. `[phase: done]` alone \
-    on its own line after your final Markdown answer. Do NOT use `tool_calls` to \
-    simulate the protocol. In your NEXT reply, output the literal text line \
-    `[phase: done]` (no function call for it). Do NOT rewrite your whole answer \
-    unless you still have real work left.";
+pub const PHASE_MARKER_MUST_BE_TEXT_NOT_TOOL: &str = "There is no phase tool. \
+Write the reply in the message, or send a real tool call.";
 
 pub const PHASE_MARKER_MUST_BE_TEXT_ENTRY: PromptEntry = PromptEntry {
 	id: "blocks.phase_marker_not_tool",

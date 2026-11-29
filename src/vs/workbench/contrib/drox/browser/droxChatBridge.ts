@@ -74,7 +74,7 @@ export type DroxWebviewToHostMessage =
 
 	| { readonly type: 'newChat' }
 
-	| { readonly type: 'openFile'; readonly filePath: string }
+	| { readonly type: 'openFile'; readonly filePath: string; readonly startLine?: number }
 
 	| { readonly type: 'revealShellTerminal'; readonly terminalInstanceId: number }
 

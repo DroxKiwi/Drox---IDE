@@ -308,7 +308,7 @@ async fn loop_detector_resets_when_intermediate_turn_differs() {
 }
 
 #[test]
-fn loop_detector_treats_different_thinking_as_progress() {
+fn loop_detector_ignores_thinking_variance_for_fingerprint() {
     let mut det = LoopDetector::new();
     let mk = |thinking: &str| TurnOutcome {
         text: String::new(),
@@ -327,8 +327,10 @@ fn loop_detector_treats_different_thinking_as_progress() {
         saw_testing: false,
     };
     assert_eq!(det.observe(&mk("plan A")), LoopDecision::Ok);
-    assert_eq!(det.observe(&mk("plan B — fix JSON")), LoopDecision::Ok);
-    assert_eq!(det.observe(&mk("plan B — fix JSON")), LoopDecision::Warn { kind: "both" });
+    assert_eq!(
+        det.observe(&mk("plan B — fix JSON")),
+        LoopDecision::Warn { kind: "both" }
+    );
 }
 
 /// 1.6.0 L-2 — même body sans tool, thinking différent → Warn → ForceConclude → SyntheticDone.
@@ -451,6 +453,35 @@ fn normalize_bash_command_folds_case_and_duplicates() {
     );
     assert_eq!(a, b);
     assert_eq!(a, c);
+}
+
+#[test]
+fn grep_with_matches_does_not_disable_tools() {
+    let mut det = LoopDetector::new();
+    let mk = |thinking: &str| TurnOutcome {
+        text: "je relis le css".into(),
+        thinking: thinking.into(),
+        tool_calls: vec![PendingToolCall {
+            id: ToolUseId::new(),
+            name: "grep".into(),
+            arguments: serde_json::json!({
+                "pattern": "source-editor-link",
+                "path": "src/app/globals.css"
+            }),
+        }],
+        reason: StopReason::EndTurn,
+        usage: Usage::default(),
+        final_phase: Some(Phase::Reading),
+        saw_answering: false,
+        reply_already_visible: false,
+        saw_analyzing: false,
+        saw_testing: false,
+    };
+    let hit = r#"{"matches":[{"path":"src/app/globals.css","line":"272"}],"truncated":false}"#;
+    assert_eq!(det.observe(&mk("a")), LoopDecision::Ok);
+    assert_eq!(det.observe_tool_outputs(&mk("a").tool_calls, hit), LoopDecision::Ok);
+    assert_eq!(det.observe(&mk("b")), LoopDecision::Warn { kind: "tool_family" });
+    assert_eq!(det.observe(&mk("c")), LoopDecision::Warn { kind: "tool_family" });
 }
 
 /// 1.6.0 L-tools — même call + même output → warn puis abort ; output change = progrès.

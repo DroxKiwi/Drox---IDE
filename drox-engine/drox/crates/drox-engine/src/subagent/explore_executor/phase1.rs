@@ -79,6 +79,7 @@ pub(super) async fn run_explore_phase1(input: Phase1Input<'_>) -> Result<Phase1R
 		agent_run_id: parent_ctx.agent_run_id.clone(),
 		chat_session_id: parent_ctx.chat_session_id.clone(),
 		explore_commit: Some(commit_handle.clone()),
+		background_jobs: None,
 	};
 
 	let registry = Arc::new(explore_tool_registry());
@@ -100,8 +101,7 @@ pub(super) async fn run_explore_phase1(input: Phase1Input<'_>) -> Result<Phase1R
 		"## Subagent task (phase 1 — execution + explore_commit)\n\n{}\n\n\
          Gather evidence with tools. After each useful batch, call **`explore_commit`** \
          for each requested return kind (`kind` + markdown `body`; `append` to grow). \
-         Close with **one** short `[phase: answering]` (optional `[phase: done]` same turn) \
-         and **no tool calls**. Do not ask the user questions.",
+         Close with **one** short turn and **no tool calls**. Do not ask the user questions.",
 		request.description.trim()
 	);
 

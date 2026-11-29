@@ -9,6 +9,7 @@
 
 use std::any::Any;
 use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures::FutureExt;
@@ -248,6 +249,62 @@ impl Tool for TaskTool {
 			return_kinds,
 			return_options: args.return_options.clone(),
 		};
+		let return_kinds_out = args.return_kinds.clone();
+		let must_return_out = args.must_return.clone();
+		let plan_step_out = args.plan_step_id.clone();
+		if let Some(hub) = ctx.background_jobs.clone() {
+			let session_id = format!(
+				"task_{}",
+				std::time::SystemTime::now()
+					.duration_since(std::time::UNIX_EPOCH)
+					.map(|d| d.as_millis())
+					.unwrap_or(0)
+			);
+			hub.start();
+			let executor = Arc::clone(executor);
+			let ctx_bg = ctx.clone();
+			let sid = session_id.clone();
+			tokio::spawn(async move {
+				let body = match AssertUnwindSafe(executor.run_explore(request, &ctx_bg))
+					.catch_unwind()
+					.await
+				{
+					Ok(Ok(outcome)) => serde_json::to_string(&json!({
+						"subagent_type": "explore",
+						"explore_id": outcome.explore_id,
+						"summary": outcome.summary,
+						"blurb": outcome.blurb,
+						"artifacts": outcome.artifacts,
+						"artifacts_inline": outcome.artifacts_inline,
+						"kinds_incomplete": outcome.kinds_incomplete,
+						"truncated": outcome.truncated,
+						"status": outcome.status,
+						"iterations_used": outcome.iterations_used,
+						"max_iterations": outcome.max_iterations,
+						"return_kinds": return_kinds_out,
+						"must_return": must_return_out,
+						"plan_step_id": plan_step_out,
+					}))
+					.unwrap_or_else(|_| "{}".into()),
+					Ok(Err(e)) => json!({ "error": e.to_string() }).to_string(),
+					Err(payload) => json!({
+						"error": format!("explore subagent panicked: {}", panic_payload_message(payload))
+					})
+					.to_string(),
+				};
+				hub.finish(crate::background_jobs::CompletedBackground {
+					kind: "task".into(),
+					session_id: sid,
+					body,
+				});
+			});
+			return Ok(json!({
+				"session_id": session_id,
+				"status": "running",
+				"subagent_type": "explore",
+				"hint": "Do not poll. You will receive a <background-result kind=\"task\"> user message when the child is idle.",
+			}));
+		}
 		let outcome = match AssertUnwindSafe(executor.run_explore(request, ctx))
 			.catch_unwind()
 			.await
@@ -273,9 +330,9 @@ impl Tool for TaskTool {
 			"status": outcome.status,
 			"iterations_used": outcome.iterations_used,
 			"max_iterations": outcome.max_iterations,
-			"return_kinds": args.return_kinds,
-			"must_return": args.must_return,
-			"plan_step_id": args.plan_step_id,
+			"return_kinds": return_kinds_out,
+			"must_return": must_return_out,
+			"plan_step_id": plan_step_out,
 			"merge_hint": "Merge from artifacts_inline (and artifacts paths). Do not re-file_read covered sources; needle 1–2 lines OK. Zoom: explore_artifact_read.",
 		}))
 	}
@@ -291,6 +348,8 @@ mod tests {
 		assert!(TASK_TOOL_DESCRIPTION.contains("explore_artifact_read"));
 		assert!(TASK_TOOL_DESCRIPTION.contains("this discussion"));
 		assert!(TASK_TOOL_DESCRIPTION.contains("paths_read"));
+		assert!(TASK_TOOL_DESCRIPTION.contains("background-result"));
+		assert!(!TASK_TOOL_DESCRIPTION.contains("read them yourself"));
 	}
 
 	#[test]
@@ -339,6 +398,42 @@ mod tests {
 		assert_eq!(args.return_options.max_chars_per_file, Some(800));
 		assert_eq!(args.return_options.max_files, Some(25));
 		assert_eq!(args.return_options.max_snippets, Some(6));
+	}
+
+	struct HangExec;
+
+	#[async_trait]
+	impl crate::subagent::SubagentExecutor for HangExec {
+		async fn run_explore(
+			&self,
+			_request: ExploreRequest,
+			_ctx: &ToolContext,
+		) -> Result<crate::subagent::ExploreOutcome, ToolError> {
+			tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+			Err(ToolError::remote("hang"))
+		}
+	}
+
+	#[tokio::test]
+	async fn task_returns_running_without_waiting() {
+		use crate::tool::Tool;
+		use crate::subagent::SubagentSettings;
+		let hub = Arc::new(crate::BackgroundJobHub::new());
+		let mut ctx = ToolContext::new(camino::Utf8PathBuf::from("."), false);
+		ctx.subagent_settings = Some(SubagentSettings {
+			enabled: true,
+			..SubagentSettings::default()
+		});
+		ctx.subagent_executor = Some(Arc::new(HangExec));
+		ctx.background_jobs = Some(hub);
+		let started = std::time::Instant::now();
+		let v = TaskTool
+			.execute(&ctx, json!({ "description": "Map docs" }))
+			.await
+			.unwrap();
+		assert!(started.elapsed() < std::time::Duration::from_secs(2));
+		assert_eq!(v["status"], "running");
+		assert!(v["session_id"].as_str().unwrap().starts_with("task_"));
 	}
 
 	#[test]

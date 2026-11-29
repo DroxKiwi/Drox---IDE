@@ -56,6 +56,15 @@ export interface IDroxBashExecResult {
 	/** True when the user skipped a stuck bash (IDE terminal Ctrl+C or ExecBash kill). */
 	readonly skipped?: boolean;
 
+	/** Persist timeout: command still running in the PTY. */
+	readonly background?: boolean;
+
+}
+
+/** Identified persist session; missing/blank → always a new PTY. */
+export function persistReuseKey(terminalId?: string): string | undefined {
+	const t = terminalId?.trim();
+	return t ? t : undefined;
 }
 
 /**
@@ -86,7 +95,7 @@ export function createDroxBashStdoutMarker(): string {
 
 /**
  * Wrap the user command so stdout can be sliced after a known marker.
- * Windows agent shell is `cmd.exe` (`echo MARK& cmd`); POSIX uses `printf`.
+ * Windows uses the user profile (PowerShell): `Write-Output` then `;`. POSIX uses `printf`.
  */
 export function wrapDroxBashCommandWithMarker(
 	command: string,
@@ -98,7 +107,7 @@ export function wrapDroxBashCommandWithMarker(
 		return command;
 	}
 	if (windows) {
-		return `echo ${marker}& ${cmd}`;
+		return `Write-Output '${marker}'; ${cmd}`;
 	}
 	// Single-quoted marker — generator only emits [A-Za-z0-9_].
 	return `printf '%s\\n' '${marker}'; ${cmd}`;

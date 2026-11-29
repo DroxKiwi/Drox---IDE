@@ -16,10 +16,9 @@ import {
 } from '../../../common/droxBash.js';
 import { isolateDroxBashCapturedStdout } from '../../../common/droxBashCapture.js';
 import { emitDroxBashLiveOutput } from '../../../common/droxBashLiveOutput.js';
-import { droxBashShouldRevealTerminal } from '../../../common/droxBashVisibleTerminal.js';
 import { IActiveIdeBashRun, setActiveIdeBashRun } from './activeRun.js';
 import { collectRecentBuffer } from './buffer.js';
-import { getOrCreateSharedAgentTerminal, recycleSharedAgentTerminal } from './sharedSession.js';
+import { acquireDroxShell, DroxShellLifetime } from './sharedSession.js';
 import { waitForDroxAgentShellReady } from './shellReady.js';
 
 const LIVE_OUTPUT_POLL_MS = 200;
@@ -30,10 +29,9 @@ const SI_SETTLE_TRIES = 3;
 /**
  * Runs a bash tool command in the shared IDE agent terminal (lot run).
  *
- * - Short one-shots: hidden session (`hideFromUser`) — output still returned to the chat card.
- * - Long-running / servers: same terminal is revealed in the Terminal panel.
+ * - The session is the user default shell, listed in the Terminal panel. The user can close it.
+ * - Each command is typed into that same shell. Long-running servers stay in it and are focused.
  * - Agents window: caller sets `allowVisibleTerminal: false` → undefined (ExecBash fallback).
- * - Windows: always `cmd.exe` (matches engine prompts + ExecBash).
  * - Wall-clock BEFORE runCommand (lot timer) — SI wait must not block arming.
  * - P0: stdout via `droxBashCapture` after shell-ready + post-SI settle polls.
  */
@@ -44,6 +42,8 @@ export async function runDroxBashInIdeTerminal(
 		readonly cwd?: string;
 		readonly title?: string;
 		readonly timeoutMs?: number;
+		readonly lifetime?: DroxShellLifetime;
+		readonly terminalId?: string;
 		/** When false, caller should fall back to engine ExecBash. */
 		readonly allowVisibleTerminal?: boolean;
 	},
@@ -53,18 +53,15 @@ export async function runDroxBashInIdeTerminal(
 	}
 	const started = Date.now();
 	const timeoutMs = clampDroxBashTimeoutMs(opts.timeoutMs);
-	const reveal = droxBashShouldRevealTerminal(opts.command);
 	const marker = createDroxBashStdoutMarker();
 	const wrapped = wrapDroxBashCommandWithMarker(opts.command, marker, isWindows);
 
 	let instance;
 	try {
-		instance = await getOrCreateSharedAgentTerminal(terminalService, opts.cwd);
+		instance = await acquireDroxShell(terminalService, opts.cwd, opts.lifetime ?? 'run', opts.terminalId);
 		await waitForDroxAgentShellReady(instance);
-		if (reveal) {
-			terminalService.setActiveInstance(instance);
-			await terminalService.revealTerminal(instance, true);
-		}
+		terminalService.setActiveInstance(instance);
+		await terminalService.revealTerminal(instance, true);
 	} catch {
 		return undefined;
 	}
@@ -162,8 +159,8 @@ export async function runDroxBashInIdeTerminal(
 						duration_ms: Date.now() - started,
 						terminal_instance_id: instance.instanceId,
 						error: undefined,
+						background: (opts.lifetime ?? 'run') === 'persist',
 					});
-					void recycleSharedAgentTerminal();
 				}, timeoutMs);
 				store.add({ dispose: () => clearTimeout(wallHandle) });
 

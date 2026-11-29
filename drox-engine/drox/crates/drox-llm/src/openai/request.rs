@@ -149,6 +149,7 @@ fn normalize_openai_system_order(messages: Vec<OpenAiMessage>) -> Vec<OpenAiMess
         out.push(OpenAiMessage {
             role: "system".into(),
             content: Some(Value::String(leading_systems.join("\n\n"))),
+            reasoning_content: None,
             tool_calls: Vec::new(),
             tool_call_id: None,
         });
@@ -181,16 +182,19 @@ pub(crate) fn message_to_openai(m: &Message) -> OpenAiMessage {
             OpenAiMessage {
                 role: "tool".into(),
                 content: Some(Value::String(text)),
+                reasoning_content: None,
                 tool_calls: Vec::new(),
                 tool_call_id,
             }
         }
         Role::Assistant => {
             let mut text = String::new();
+            let mut reasoning = String::new();
             let mut tool_calls = Vec::new();
             let mut parts: Vec<Value> = Vec::new();
             for block in &m.content {
                 match block {
+                    Content::Reasoning { text: t } => reasoning.push_str(t),
                     Content::Text { text: t } => {
                         text.push_str(t);
                         parts.push(json!({ "type": "text", "text": t }));
@@ -226,6 +230,11 @@ pub(crate) fn message_to_openai(m: &Message) -> OpenAiMessage {
             OpenAiMessage {
                 role: "assistant".into(),
                 content,
+                reasoning_content: if reasoning.is_empty() {
+                    None
+                } else {
+                    Some(reasoning)
+                },
                 tool_calls,
                 tool_call_id: None,
             }
@@ -259,6 +268,7 @@ pub(crate) fn message_to_openai(m: &Message) -> OpenAiMessage {
                 } else {
                     Value::String(text)
                 }),
+                reasoning_content: None,
                 tool_calls: Vec::new(),
                 tool_call_id: None,
             }
@@ -266,6 +276,7 @@ pub(crate) fn message_to_openai(m: &Message) -> OpenAiMessage {
         Role::System => OpenAiMessage {
             role: "system".into(),
             content: Some(Value::String(Content::collapse_text(&m.content))),
+            reasoning_content: None,
             tool_calls: Vec::new(),
             tool_call_id: None,
         },
@@ -298,6 +309,20 @@ mod tests {
         assert_eq!(wire.tool_calls.len(), 1);
         assert_eq!(wire.tool_calls[0].id, "call_abc");
         assert_eq!(wire.tool_calls[0].function.name, "file_read");
+    }
+
+    #[test]
+    fn message_assistant_replays_reasoning_content() {
+        let msg = Message::new(
+            Role::Assistant,
+            vec![
+                Content::reasoning("hidden plan"),
+                Content::text("ok"),
+            ],
+        );
+        let wire = message_to_openai(&msg);
+        assert_eq!(wire.reasoning_content.as_deref(), Some("hidden plan"));
+        assert_eq!(wire.content, Some(Value::String("ok".into())));
     }
 
     #[test]

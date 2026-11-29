@@ -16,11 +16,11 @@ const FULL: EngineProfile = EngineProfile::CloudFull;
 fn read_heavy_spills_earlier_than_bash() {
 	assert_eq!(
 		spill_threshold_for_tool("file_read"),
-		READ_HEAVY_SPILL_THRESHOLD_BYTES
+		FILE_READ_SPILL_THRESHOLD_BYTES
 	);
 	assert_eq!(
 		spill_threshold_for_tool("grep"),
-		READ_HEAVY_SPILL_THRESHOLD_BYTES
+		GREP_SPILL_THRESHOLD_BYTES
 	);
 	assert_eq!(
 		spill_threshold_for_tool("bash"),
@@ -43,15 +43,15 @@ fn f1_explore_delivery_threshold_above_read_heavy() {
 }
 
 #[test]
-fn format_spills_file_read_at_8kib() {
+fn format_spills_file_read_above_50kib() {
 	let dir = tempfile::tempdir().unwrap();
 	let ws = camino::Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
-	let big = "y".repeat(READ_HEAVY_SPILL_THRESHOLD_BYTES + 50);
+	let big = "y".repeat(FILE_READ_SPILL_THRESHOLD_BYTES + 50);
 	let value = json!({ "content": big });
 	let formatted = format_tool_result_for_llm("file_read", &value, &ws);
 	assert!(
 		formatted.contains("LARGE OUTPUT SPILLED TO DISK"),
-		"file_read must spill at 8 KiB; got {}",
+		"file_read must spill above 50 KiB; got {}",
 		&formatted[..formatted.len().min(160)]
 	);
 	assert!(
@@ -234,7 +234,7 @@ fn hot_snip_keeps_existing_spill_stub_preview() {
 fn spill_stub_names_original_source_path() {
 	let dir = tempfile::tempdir().unwrap();
 	let ws = camino::Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
-	let value = json!({ "path": "src/app/page.tsx", "content": "é".repeat(READ_HEAVY_SPILL_THRESHOLD_BYTES) });
+	let value = json!({ "path": "src/app/page.tsx", "content": "é".repeat(FILE_READ_SPILL_THRESHOLD_BYTES) });
 	let formatted = format_tool_result_for_llm("file_read", &value, &ws);
 	assert!(
 		formatted.contains("Source: src/app/page.tsx"),

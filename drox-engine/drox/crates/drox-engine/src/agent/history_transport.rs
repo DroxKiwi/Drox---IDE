@@ -5,9 +5,6 @@ use std::collections::HashMap;
 use drox_types::{Content, Message, Role, ToolUseId};
 use serde_json::Value;
 
-use super::situation::{normalize_path_key, path_from_file_tool};
-
-const SLIM_RESULT_CHARS: usize = 400;
 const DROP_CALL_KEYS: &[&str] = &[
     "old_string",
     "new_string",
@@ -22,11 +19,8 @@ const DROP_CALL_KEYS: &[&str] = &[
 /// Un `file_edit` / `file_write` / `notebook_edit` ne perd son corps que si
 /// son résultat confirme `applied: true` et qu'un appel plus récent existe.
 /// Un échec (`old_string not found`, chemin invalide) garde `edits` pour
-/// que le modèle puisse corriger. Le dernier résultat `glob` / `task`
-/// reste entier. Une lecture `file_read` plus ancienne du même chemin est
-/// résumée ; une lecture d'avant une écriture appliquée du même chemin aussi.
-/// Seul le dernier `bash` reste entier : les précédents tiennent en une ligne.
-/// Deux messages user identiques à la suite n'en font qu'un.
+/// que le modèle puisse corriger. Les résultats `file_read`, `bash`, `glob`
+/// et `task` restent entiers. Deux messages user identiques à la suite n'en font qu'un.
 pub(crate) fn for_model(messages: &[Message]) -> Vec<Message> {
     let mut out = dedupe_consecutive_users(messages);
     slim_old_payloads(&mut out);
@@ -55,36 +49,13 @@ fn slim_old_payloads(messages: &mut [Message]) {
     let mut tool_names: HashMap<ToolUseId, String> = HashMap::new();
     let mut applied: HashMap<ToolUseId, bool> = HashMap::new();
     let mut last_body_call: Option<usize> = None;
-    let mut last_glob: Option<usize> = None;
-    let mut last_task: Option<usize> = None;
     let mut calls: Vec<(usize, usize)> = Vec::new();
-    let mut results: Vec<(usize, usize, String)> = Vec::new();
-    let mut read_paths: HashMap<ToolUseId, String> = HashMap::new();
-    let mut file_reads: Vec<(usize, usize, String, String)> = Vec::new();
-    let mut last_read_for_path: HashMap<String, usize> = HashMap::new();
-    let mut write_paths: HashMap<ToolUseId, String> = HashMap::new();
-    let mut writes: Vec<(usize, usize, String)> = Vec::new();
-    let mut bash_commands: HashMap<ToolUseId, String> = HashMap::new();
-    let mut bash_results: Vec<(usize, usize)> = Vec::new();
 
     for (mi, message) in messages.iter().enumerate() {
         for (bi, block) in message.content.iter().enumerate() {
             match block {
-                Content::ToolUse { id, name, input } => {
+                Content::ToolUse { id, name, .. } => {
                     tool_names.insert(id.clone(), name.clone());
-                    if name == "file_read" {
-                        if let Some(path) = input.get("path").and_then(Value::as_str) {
-                            read_paths.insert(id.clone(), path.to_string());
-                        }
-                    }
-                    if let Some(path) = path_from_file_tool(name, input) {
-                        write_paths.insert(id.clone(), normalize_path_key(&path));
-                    }
-                    if name == "bash" {
-                        if let Some(command) = input.get("command").and_then(Value::as_str) {
-                            bash_commands.insert(id.clone(), command.to_string());
-                        }
-                    }
                     if is_body_call(name) {
                         last_body_call = Some(calls.len());
                         calls.push((mi, bi));
@@ -95,33 +66,7 @@ fn slim_old_payloads(messages: &mut [Message]) {
                         continue;
                     };
                     if is_body_call(&name) {
-                        let did_apply = result_confirms_apply(content);
-                        applied.insert(tool_use_id.clone(), did_apply);
-                        if did_apply {
-                            if let Some(path) = write_paths.get(tool_use_id) {
-                                writes.push((mi, bi, path.clone()));
-                            }
-                        }
-                    }
-                    if name == "bash" {
-                        bash_results.push((mi, bi));
-                    }
-                    if name == "file_read" && content.len() > SLIM_RESULT_CHARS {
-                        if let Some(path) = read_paths.get(tool_use_id) {
-                            let slot = file_reads.len();
-                            let key = normalize_path_key(path);
-                            last_read_for_path.insert(key.clone(), slot);
-                            file_reads.push((mi, bi, path.clone(), key));
-                        }
-                    }
-                    if (name == "glob" || name == "task") && content.len() > SLIM_RESULT_CHARS {
-                        let slot = results.len();
-                        if name == "glob" {
-                            last_glob = Some(slot);
-                        } else {
-                            last_task = Some(slot);
-                        }
-                        results.push((mi, bi, name.clone()));
+                        applied.insert(tool_use_id.clone(), result_confirms_apply(content));
                     }
                 }
                 _ => {}
@@ -143,93 +88,6 @@ fn slim_old_payloads(messages: &mut [Message]) {
         }
         slim_call_input(&mut messages[*mi].content[*bi]);
     }
-    for (idx, (mi, bi, name)) in results.iter().enumerate() {
-        let keep = if name == "glob" {
-            last_glob == Some(idx)
-        } else {
-            last_task == Some(idx)
-        };
-        if keep {
-            continue;
-        }
-        if let Content::ToolResult { content, .. } = &mut messages[*mi].content[*bi] {
-            let n = content.len();
-            *content = format!("earlier {name} result omitted ({n} chars)");
-        }
-    }
-    for (idx, (mi, bi, path, key)) in file_reads.iter().enumerate() {
-        let superseded = writes.iter().any(|(wmi, wbi, wpath)| {
-            wpath == key && (*wmi > *mi || (*wmi == *mi && *wbi > *bi))
-        });
-        if !superseded && last_read_for_path.get(key) == Some(&idx) {
-            continue;
-        }
-        if let Content::ToolResult { content, .. } = &mut messages[*mi].content[*bi] {
-            let n = content.len();
-            *content = if superseded {
-                format!(
-                    "earlier file_read of {path} omitted ({n} chars) — a later write replaced this copy"
-                )
-            } else {
-                format!("earlier file_read of {path} omitted ({n} chars)")
-            };
-        }
-    }
-    let last_bash = bash_results.len().saturating_sub(1);
-    for (idx, (mi, bi)) in bash_results.iter().enumerate() {
-        if idx == last_bash {
-            continue;
-        }
-        let command = match &messages[*mi].content[*bi] {
-            Content::ToolResult { tool_use_id, .. } => {
-                bash_commands.get(tool_use_id).map(String::as_str)
-            }
-            _ => None,
-        };
-        if let Content::ToolResult { content, .. } = &mut messages[*mi].content[*bi] {
-            *content = bash_one_liner(content, command.unwrap_or(""));
-        }
-    }
-}
-
-fn bash_one_liner(content: &str, command: &str) -> String {
-    let cmd = one_line(command, 100);
-    let (exit, stdout) = bash_exit_and_stdout(content);
-    let detail = one_line(&stdout, 80);
-    match exit {
-        Some(code) if !detail.is_empty() => {
-            format!("earlier bash omitted (exit {code}): {cmd} — {detail}")
-        }
-        Some(code) if !cmd.is_empty() => format!("earlier bash omitted (exit {code}): {cmd}"),
-        Some(code) => format!("earlier bash omitted (exit {code})"),
-        None if !cmd.is_empty() => format!("earlier bash omitted: {cmd}"),
-        None => format!("earlier bash omitted ({} chars)", content.len()),
-    }
-}
-
-fn bash_exit_and_stdout(content: &str) -> (Option<i64>, String) {
-    let Some(start) = content.find('{') else {
-        return (None, String::new());
-    };
-    let Ok(value) = serde_json::from_str::<Value>(&content[start..]) else {
-        return (None, String::new());
-    };
-    let exit = value.get("exit_code").and_then(Value::as_i64);
-    let stdout = value
-        .get("stdout")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
-    (exit, stdout)
-}
-
-fn one_line(text: &str, max: usize) -> String {
-    let flat: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if flat.chars().count() <= max {
-        return flat;
-    }
-    let cut = flat.chars().take(max).collect::<String>();
-    format!("{cut}…")
 }
 
 fn is_body_call(name: &str) -> bool {
@@ -364,9 +222,7 @@ mod tests {
         ];
         let out = for_model(&messages);
         match &out[1].content[0] {
-            Content::ToolResult { content, .. } => {
-                assert!(content.starts_with("earlier file_read of atelier/pricing.py"));
-            }
+            Content::ToolResult { content, .. } => assert_eq!(content.len(), 500),
             _ => panic!("result"),
         }
         match &out[3].content[0] {
@@ -376,6 +232,38 @@ mod tests {
         match &out[5].content[0] {
             Content::ToolResult { content, .. } => assert_eq!(content.len(), 500),
             _ => panic!("result"),
+        }
+    }
+
+    #[test]
+    fn keeps_file_reads_of_different_windows() {
+        let early = format!(r#"{{"content":"{}"}}"#, "A".repeat(500));
+        let later = format!(r#"{{"content":"{}"}}"#, "B".repeat(500));
+        let (id1, use1) = call(
+            "file_read",
+            json!({"path": "src/app/globals.css", "start_line": 1, "end_line": 40}),
+        );
+        let (id2, use2) = call(
+            "file_read",
+            json!({"path": "src/app/globals.css", "start_line": 380, "end_line": 420}),
+        );
+        let messages = vec![
+            Message::new(Role::Assistant, vec![use1]),
+            Message::new(Role::Tool, vec![result(id1, &early)]),
+            Message::new(Role::Assistant, vec![use2]),
+            Message::new(Role::Tool, vec![result(id2, &later)]),
+        ];
+        let out = for_model(&messages);
+        match &out[1].content[0] {
+            Content::ToolResult { content, .. } => {
+                assert!(content.contains(&"A".repeat(500)));
+                assert!(!content.contains("Earlier file_read"));
+            }
+            _ => panic!("early window"),
+        }
+        match &out[3].content[0] {
+            Content::ToolResult { content, .. } => assert!(content.contains(&"B".repeat(500))),
+            _ => panic!("later window"),
         }
     }
 
@@ -392,9 +280,7 @@ mod tests {
         ];
         let out = for_model(&messages);
         match &out[1].content[0] {
-            Content::ToolResult { content, .. } => {
-                assert!(content.starts_with("earlier glob result omitted"));
-            }
+            Content::ToolResult { content, .. } => assert_eq!(content.len(), 500),
             _ => panic!("result"),
         }
         match &out[3].content[0] {
@@ -429,17 +315,13 @@ mod tests {
         ];
         let out = for_model(&messages);
         match &out[1].content[0] {
-            Content::ToolResult { content, .. } => {
-                assert!(content.contains("later write replaced this copy"));
-            }
+            Content::ToolResult { content, .. } => assert_eq!(content.len(), 500),
             _ => panic!("read"),
         }
         match &out[5].content[0] {
             Content::ToolResult { content, .. } => {
-                assert!(content.starts_with("earlier bash omitted (exit 1):"));
+                assert!(content.contains("remote tool error"));
                 assert!(content.contains("PL-04"));
-                assert!(content.contains("pièce sans code"));
-                assert!(!content.contains("remote tool error"));
             }
             _ => panic!("bash1"),
         }
@@ -460,5 +342,16 @@ mod tests {
         assert_eq!(out.len(), 2);
         assert_eq!(Content::collapse_text(&out[0].content), "Salut");
         assert_eq!(Content::collapse_text(&out[1].content), "suite");
+    }
+
+    #[test]
+    fn for_model_does_not_replay_unpersisted_system_updates() {
+        let messages = vec![Message::user("hi"), Message::assistant("ok")];
+        let out = for_model(&messages);
+        for m in &out {
+            let t = Content::collapse_text(&m.content);
+            assert!(!t.contains("<system-update>"), "{t}");
+            assert!(!t.contains("LOOP_DETECTED"), "{t}");
+        }
     }
 }

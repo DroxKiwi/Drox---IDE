@@ -93,28 +93,13 @@ impl Agent {
                     } else {
                         LOOP_DETECTED_NUDGE_PROMPT
                     };
-                    st.messages.push(Message::system(nudge));
-                    if let Err(e) = self
-                        .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                        .await
-                    {
-                        let _ = tx.send(Err(e)).await;
-                        return Turn::Stop;
-                    }
+                    st.queue_ephemeral(nudge);
                     return Turn::Next;
                 }
                 LoopDecision::ForceConclude { kind } => {
                     debug!(kind, "boucle — ForceConclude après résultats d'outils");
-                    st.messages
-                        .push(Message::system(LOOP_FORCE_CONCLUDE_PROMPT));
+                    st.queue_ephemeral(LOOP_FORCE_CONCLUDE_PROMPT);
                     st.loop_tools_disabled = true;
-                    if let Err(e) = self
-                        .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                        .await
-                    {
-                        let _ = tx.send(Err(e)).await;
-                        return Turn::Stop;
-                    }
                     return Turn::Next;
                 }
                 LoopDecision::SyntheticDone { kind, turns } => {
@@ -144,29 +129,13 @@ impl Agent {
             LoopDecision::Ok => {}
             LoopDecision::Warn { kind } => {
                 debug!(kind, "boucle tools — Warn");
-                st.messages
-                    .push(Message::system(LOOP_DETECTED_NUDGE_PROMPT));
-                if let Err(e) = self
-                    .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                    .await
-                {
-                    let _ = tx.send(Err(e)).await;
-                    return Turn::Stop;
-                }
+                st.queue_ephemeral(LOOP_DETECTED_NUDGE_PROMPT);
                 return Turn::Next;
             }
             LoopDecision::ForceConclude { kind } => {
                 debug!(kind, "boucle tools — ForceConclude");
-                st.messages
-                    .push(Message::system(LOOP_FORCE_CONCLUDE_PROMPT));
+                st.queue_ephemeral(LOOP_FORCE_CONCLUDE_PROMPT);
                 st.loop_tools_disabled = true;
-                if let Err(e) = self
-                    .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                    .await
-                {
-                    let _ = tx.send(Err(e)).await;
-                    return Turn::Stop;
-                }
                 return Turn::Next;
             }
             LoopDecision::SyntheticDone { kind, turns } => {
@@ -189,58 +158,11 @@ impl Agent {
                 consecutive_ask_user_question_failures = st.consecutive_ask_user_question_failures,
                 "ask_user_question — anti-boucle JSON (§2.21)"
             );
-            st.messages
-                .push(Message::system(ask_user_question_loop_nudge()));
+            st.queue_ephemeral(ask_user_question_loop_nudge());
             st.consecutive_ask_user_question_failures = 0;
-            // Reset OK : anti-boucle ask_user — message de sortie dédié.
             st.loop_detector.reset();
-            if let Err(e) = self
-                .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                .await
-            {
-                let _ = tx.send(Err(e)).await;
-                return Turn::Stop;
-            }
         }
 
-        // Filet "step-by-step" : si le modèle vient d'exécuter plusieurs
-        // outils mutateurs sans intercaler `todo_write` et qu'il lui
-        // reste du travail dans son plan, on lui rappelle de mettre à
-        // jour ses étapes avant le prochain tour. Ne se déclenche qu'à
-        // partir de 2 outils mutateurs sans MAJ (silence en deçà).
-        // `plan_nudges` est faux en `local-9b` : ce filet ne s'y applique pas.
-        // `local-27b` et `cloud-full` le gardent, mais une seule copie :
-        // le rappel précédent est retiré avant d'écrire le nouveau, et
-        // retiré tout court quand le plan n'a plus d'étape ouverte.
-        let plan_still_open = st.last_todo_pending > 0 || st.last_todo_in_progress > 0;
-        if st.plan_nudges && !plan_still_open {
-            drop_step_by_step_heads_up(&mut st.messages, &mut st.transcript_cursor);
-        }
-        if st.plan_nudges && st.mutating_tools_since_last_todo >= 2 && plan_still_open {
-            debug!(
-                mutating_tools_since_last_todo = st.mutating_tools_since_last_todo,
-                last_todo_pending = st.last_todo_pending,
-                last_todo_in_progress = st.last_todo_in_progress,
-                "step-by-step nudge : outils mutateurs accumulés sans MAJ plan"
-            );
-            drop_step_by_step_heads_up(&mut st.messages, &mut st.transcript_cursor);
-            let nudge = step_by_step_todo_nudge(
-                st.mutating_tools_since_last_todo,
-                st.last_todo_pending,
-                st.last_todo_in_progress,
-            );
-            st.messages.push(Message::system(nudge));
-            st.mutating_tools_since_last_todo = 0;
-            // Reset OK : step-by-step todo — on demande un todo_write.
-            st.loop_detector.reset();
-            if let Err(e) = self
-                .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                .await
-            {
-                let _ = tx.send(Err(e)).await;
-                return Turn::Stop;
-            }
-        }
         Turn::Proceed
     }
 }

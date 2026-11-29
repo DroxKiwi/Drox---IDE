@@ -3,8 +3,8 @@
 use std::collections::{HashMap, VecDeque};
 
 use drox_prompts::{
-	REPEATED_FILE_READ_NUDGE_THRESHOLD, ROTATING_FILE_READ_MIN_DISTINCT_REPEATED,
-	ROTATING_FILE_READ_MIN_READS, ROTATING_FILE_READ_REPEAT_AT, ROTATING_FILE_READ_WINDOW,
+	ROTATING_FILE_READ_MIN_DISTINCT_REPEATED, ROTATING_FILE_READ_MIN_READS,
+	ROTATING_FILE_READ_REPEAT_AT, ROTATING_FILE_READ_WINDOW,
 };
 use serde_json::{json, Value};
 
@@ -111,7 +111,7 @@ pub(crate) fn clear_rotating_file_read_window(recent: &mut VecDeque<String>) {
 	recent.clear();
 }
 
-/// **R4** — déjà ≥ seuil de `file_read` réussis sur ce path → stub (pas de re-IO).
+/// Plus de plafond de relecture : chaque `file_read` relit le fichier.
 #[must_use]
 pub(crate) fn should_stub_repeated_file_read(
 	counts: &HashMap<String, u32>,
@@ -121,13 +121,8 @@ pub(crate) fn should_stub_repeated_file_read(
 	if tool_name != "file_read" {
 		return None;
 	}
-	let key = file_read_path_key(arguments)?;
-	let n = *counts.get(&key).unwrap_or(&0);
-	if n >= REPEATED_FILE_READ_NUDGE_THRESHOLD {
-		Some((key, n))
-	} else {
-		None
-	}
+	let _ = (counts, arguments);
+	None
 }
 
 /// Corps outil court : le path a déjà été livré N fois cette run.

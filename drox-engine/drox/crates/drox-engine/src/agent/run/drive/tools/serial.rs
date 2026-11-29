@@ -193,18 +193,6 @@ impl Agent {
             // R4 — même path déjà lu ×N → stub (pas de re-IO).
             let exec = if let Some(stopped) = bash_stopped_if_requested(call) {
                 stopped
-            } else if let Some((path, n)) = should_stub_repeated_file_read(
-                &st.file_read_success_counts,
-                &call.name,
-                &call.arguments,
-            ) {
-                debug!(
-                    marker = "r4.repeated_file_read_stub",
-                    path = %path,
-                    prior_reads = n,
-                    "dogfood: stub repeated file_read"
-                );
-                Ok(repeated_file_read_stub_value(&path, n))
             } else {
                 let ctx_exec = st.ctx.clone().with_tool_progress(ToolProgressBridge::new(
                     tx.clone(),

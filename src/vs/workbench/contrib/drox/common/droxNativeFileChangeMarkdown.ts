@@ -90,7 +90,11 @@ export function buildDroxNativeFileChangeMarkdown(change: IDroxFileChangePayload
 		change.cancelled ? 'is-cancelled' : '',
 	].filter(Boolean).join(' ');
 
+	const hunkCount = Math.max(0, change.hunkCount ?? 0);
 	const statsParts: string[] = [];
+	if (hunkCount > 0) {
+		statsParts.push(`<span class="fc-hunks">${escapeHtml(localize('drox.fileChange.hunks', '{0} excerpts', hunkCount))}</span>`);
+	}
 	if (added > 0) {
 		statsParts.push(`<span class="fc-add">+${added}</span>`);
 	}

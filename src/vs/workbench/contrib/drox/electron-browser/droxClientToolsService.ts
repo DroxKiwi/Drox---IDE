@@ -36,6 +36,7 @@ import {
 	forceInterruptDroxAgentTerminal,
 	skipActiveDroxBashInIdeTerminal,
 } from './tools/droxIdeBashTerminal/index.js';
+import { closeDroxRunShells } from './tools/droxIdeBashTerminal/sharedSession.js';
 import { createDroxFileEditToolHandler } from './tools/droxFileEditTool.js';
 import { DroxFileToolHost } from './tools/droxFileToolHost.js';
 import { createDroxFileWriteToolHandler } from './tools/droxFileWriteTool.js';
@@ -143,6 +144,11 @@ export class DroxClientToolsService extends Disposable implements IDroxClientToo
 
 		const inner = this.registry.toRequestHandler(() => chatSessionService.getRunId());
 		droxEngineService.setRequestHandler('tool/exec', this.wrapToolExecWithBashSkip(inner));
+		this._register(droxEngineService.onNotification(e => {
+			if (e.method === 'agent/done') {
+				void closeDroxRunShells();
+			}
+		}));
 	}
 
 	private wrapToolExecWithBashSkip(inner: RpcRequestHandler): RpcRequestHandler {

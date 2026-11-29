@@ -49,6 +49,12 @@ pub(crate) fn condense_messages_for_summary(
         };
         for block in &msg.content {
             match block {
+                Content::Reasoning { text } => {
+                    if text.trim().is_empty() {
+                        continue;
+                    }
+                    let _ = writeln!(out, "[{role_tag} reasoning] {text}");
+                }
                 Content::Text { text } => {
                     if text.trim().is_empty() {
                         continue;

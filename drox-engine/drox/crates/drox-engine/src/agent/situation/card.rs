@@ -62,20 +62,8 @@ pub(crate) fn format_situation_card(snap: &SituationSnapshot) -> String {
 	)
 }
 
-fn constraint_line(snap: &SituationSnapshot) -> String {
-	if let Some(err) = snap
-		.last_tool_error
-		.as_deref()
-		.map(str::trim)
-		.filter(|s| !s.is_empty())
-	{
-		return clamp_field(&format!("last_tool_error: {err}"), MAX_CONSTRAINT_CHARS);
-	}
-	// Une seule contrainte produit (pas de protocole Explore, pas de dump files).
-	clamp_field(
-		"prefer known paths / artefacts; do not re-dump large files via bash Get-Content/cat",
-		MAX_CONSTRAINT_CHARS,
-	)
+fn constraint_line(_snap: &SituationSnapshot) -> String {
+	clamp_field("engine note only", MAX_CONSTRAINT_CHARS)
 }
 
 fn clamp_field(s: &str, max_chars: usize) -> String {

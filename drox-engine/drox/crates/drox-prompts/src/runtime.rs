@@ -3,13 +3,9 @@
 use crate::entry::{PromptAudience, PromptEntry, PromptIntent, PromptStrength};
 
 /// 1.6.0 S-5 — parent enchaîne des lectures sans déléguer Explore.
-pub const PARENT_HEAVY_READ_PREFIX: &str = "STOP flooding the parent";
+pub const PARENT_HEAVY_READ_PREFIX: &str = "removed-heavy-read";
 
-pub const PARENT_HEAVY_READ_NUDGE: &str = "STOP flooding the parent with repeated reads / \
-    `Get-Content` / `cat` dumps.\n\
-    \n\
-    A prior `bash dir` does **not** authorize parent tree dumps. \
-    Ranged `file_read` / `grep` only. Needles 1–2 known paths OK.";
+pub const PARENT_HEAVY_READ_NUDGE: &str = "";
 
 pub const PARENT_HEAVY_READ_ENTRY: PromptEntry = PromptEntry {
 	id: "runtime.s5_heavy_read",
@@ -29,10 +25,7 @@ pub const PARENT_HEAVY_READ_ENTRY: PromptEntry = PromptEntry {
 
 pub const PARENT_HEAVY_READ_NUDGE_THRESHOLD: u32 = 1;
 
-pub const WORK_PLAN_FRAME_NUDGE: &str = "WORK PLAN FRAME — soft delta (not a hard gate)\n\
-    \n\
-    This user message is **work** (not chitchat). Prefer mounting/updating a `todo_write` \
-    plan early for multi-step work. Tools stay free.";
+pub const WORK_PLAN_FRAME_NUDGE: &str = "";
 
 pub const WORK_PLAN_FRAME_ENTRY: PromptEntry = PromptEntry {
 	id: "runtime.work_plan_frame",
@@ -58,12 +51,7 @@ pub const DOC_INGESTION_EXPLORE_ANNEX: &str = "DOC INGESTION / MULTI-FILE DOCS �
 /// Tools restent libres (pas de hard gate) ; ignore OK si légitime (needle, etc.).
 pub const WORK_WITHOUT_PLAN_PREFIX: &str = "WORK WITHOUT PLAN — ";
 
-pub const WORK_WITHOUT_PLAN_NUDGE: &str = "WORK WITHOUT PLAN — soft reminder (not a hard gate)\n\
-    \n\
-    Work/docs run with tools already used, but **no** `todo_write` yet.\n\
-    **Preferred:** short `todo_write` (2–4 steps) now; then follow Explore supplement at \
-    step kickoff if present.\n\
-    Needle / trivial one-shot: ignore OK. Tools free.";
+pub const WORK_WITHOUT_PLAN_NUDGE: &str = "";
 
 pub const WORK_WITHOUT_PLAN_NUDGE_THRESHOLD: u32 = 2;
 
@@ -99,9 +87,7 @@ pub const DOC_INGESTION_ENTRY: PromptEntry = PromptEntry {
 	body: DOC_INGESTION_EXPLORE_ANNEX,
 };
 
-pub const EXPLORE_RESCUE_PARENT_READ_NUDGE: &str = "STOP. Prior Explore incomplete (`truncated`) — \
-    do not rescue with parent `file_read`/`grep` dumps on the same perimeter.\n\
-    **Next:** 2–4 focused `task`, OR needle 1–2 known paths. No third option.";
+pub const EXPLORE_RESCUE_PARENT_READ_NUDGE: &str = "";
 
 pub const EXPLORE_RESCUE_ENTRY: PromptEntry = PromptEntry {
 	id: "runtime.explore_rescue",
@@ -117,12 +103,7 @@ pub const EXPLORE_RESCUE_ENTRY: PromptEntry = PromptEntry {
 	body: EXPLORE_RESCUE_PARENT_READ_NUDGE,
 };
 
-pub const ANALYZING_PHASE_NUDGE: &str = "ANALYSIS FRAME — soft delta\n\
-    \n\
-    Prefer `[phase: analyzing]` (not `[phase: reading]`). Telegraphic notes; full report \
-    only in `[phase: answering]`.\n\
-    If **Sub-agents — Explore** is present: follow it for overview. Else: `workspace_map_read` \
-    (if fresh) → targeted `glob`/`grep`/ranged `file_read`/`lsp`. Needles 1–2 → direct tools.";
+pub const ANALYZING_PHASE_NUDGE: &str = "";
 
 pub const ANALYZING_PHASE_ENTRY: PromptEntry = PromptEntry {
 	id: "runtime.analyzing_phase",
@@ -430,11 +411,7 @@ pub const ROTATING_FILE_READ_REPEAT_AT: u32 = 2;
 /// **R1** — ré-injecter le Prefer tous les N `file_read` additionnels tant que la fenêtre tourne.
 pub const ROTATING_FILE_READ_REINJECT_EVERY: usize = 4;
 
-pub const ROTATING_FILE_READ_NUDGE: &str = "ROTATING RE-READS — soft Prefer (act now)\n\
-    Cycling `file_read` on a small path set without advancing — burns context.\n\
-    Same-path re-reads may return `[already_read]` stubs (engine).\n\
-    **Required next:** act (`file_edit`/`file_write`) · one focused `task` then merge · \
-    or `todo_write`. Needle: `grep`, not full re-read. Tools free.";
+pub const ROTATING_FILE_READ_NUDGE: &str = "";
 
 pub const ROTATING_FILE_READ_ENTRY: PromptEntry = PromptEntry {
 	id: "runtime.rotating_file_read",

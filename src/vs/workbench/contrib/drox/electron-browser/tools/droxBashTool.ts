@@ -30,6 +30,9 @@ interface IBashInput {
 	command: string;
 	description?: string;
 	timeout_ms?: number;
+	/** `run` (défaut) ferme le terminal à la fin du run. `persist` le laisse. */
+	lifetime?: 'run' | 'persist';
+	terminal_id?: string;
 }
 
 function parseInput(input: unknown): IBashInput {
@@ -46,6 +49,12 @@ function parseInput(input: unknown): IBashInput {
 	}
 	if (typeof o.timeout_ms === 'number' && Number.isFinite(o.timeout_ms)) {
 		out.timeout_ms = o.timeout_ms;
+	}
+	if (o.lifetime === 'persist' || o.lifetime === 'run') {
+		out.lifetime = o.lifetime;
+	}
+	if (typeof o.terminal_id === 'string' && o.terminal_id.trim()) {
+		out.terminal_id = o.terminal_id.trim();
 	}
 	return out;
 }
@@ -137,6 +146,8 @@ export function createDroxBashToolHandler(
 					title: args.description?.trim() || 'Drox Agent',
 					timeoutMs: args.timeout_ms,
 					allowVisibleTerminal,
+					lifetime: args.lifetime ?? 'run',
+					terminalId: args.terminal_id,
 				});
 				if (!r) {
 					r = await channel.call<IDroxBashExecResult>(DroxEngineCommand.ExecBash, {

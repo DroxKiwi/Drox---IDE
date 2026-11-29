@@ -53,8 +53,7 @@ pub struct AgentConfig {
     /// Si `true`, les trois frames ci-dessus sont déjà décidés (tests / override RPC).
     /// Si `false`, le moteur pose l'ask multi-bool au boot (`drox_prompts`).
     pub session_intent_preclassified: bool,
-    /// Explore child phase-1 : `[phase: answering]` / `[phase: done]` sans tool → Stop immédiat
-    /// (la phase rapport moteur suit). Pas de DONE_ONLY / answering-before-done parent.
+    /// Explore child : tour sans outil → Stop (même clôture que le parent). Le rapport suit.
     pub explore_execution: bool,
     /// Profil moteur IDE (`local-9b` | `local-27b` | `cloud-full`) — knobs parent (CADRAGE 1.6.1 §3bis).
     pub engine_profile: String,

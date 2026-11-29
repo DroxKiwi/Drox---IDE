@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use camino::{Utf8Path, Utf8PathBuf};
-use drox_cli::{language, prompts};
 use drox_engine::{
-    default_tool_registry, load_sessions_listing, load_skills_catalog, Agent, AgentConfig,
+    default_tool_registry, format_agents_md_for_prompt, format_run_environment,
+    load_sessions_listing, load_skills_catalog, Agent, AgentConfig,
     ContextPolicy, DroxIgnoreMatcher, JsonlTranscriptSink, LayeredConfig, MemoryRuntime,
     PermissionEngine, PermissionMode, PermissionPolicy, TranscriptSessionConfig,
     WorkspaceMapStore, AgentEvent, EngineError, DEFAULT_LISTING_LIMIT, DEFAULT_MAX_PARALLEL_TOOL_CALLS,
@@ -176,9 +176,7 @@ impl EngineRuntime {
         )
         .await?;
 
-        let mut system = build_system_prompt(&workspace, &workspace_map, &drox_ignore).await?;
-        system = language::merge_into_system(Some(system), language::from_env().as_ref())
-            .expect("system prompt toujours défini après build");
+        let system = build_system_prompt(&workspace, &workspace_map, &drox_ignore).await?;
 
         let sessions_dir = config
             .session_dir
@@ -358,6 +356,7 @@ impl EngineRuntime {
             .with_scope_deferred(self.scope_deferred.clone())
             .with_workspace_map(self.workspace_map.clone())
             .with_drox_ignore(self.drox_ignore.clone())
+            .with_background_jobs(Arc::new(drox_tools::BackgroundJobHub::new()))
     }
 
     /// Exécute une commande shell utilisateur (`!` mode) via le tool `bash`.
@@ -633,7 +632,17 @@ async fn build_system_prompt(
     drox_ignore: &DroxIgnoreMatcher,
 ) -> anyhow::Result<String> {
     let mem = drox_engine::load_memdir(workspace.as_path()).await?;
-    let mut system = prompts::prepend_core_system_prompt(drox_engine::memdir_system_prefix(&mem));
+    let mut system = prompts::CORE_SYSTEM_PROMPT.to_string();
+    system.push_str("\n\n");
+    system.push_str(&format_run_environment(workspace.as_path()));
+    if let Some(agents) = format_agents_md_for_prompt(workspace.as_path()).await {
+        system.push_str("\n\n");
+        system.push_str(&agents);
+    }
+    if let Some(mem_block) = drox_engine::memdir_system_prefix(&mem) {
+        system.push_str("\n\n");
+        system.push_str(&mem_block);
+    }
     let listing = load_sessions_listing(workspace.as_path(), DEFAULT_LISTING_LIMIT)
         .await
         .unwrap_or_default();
@@ -651,6 +660,11 @@ async fn build_system_prompt(
     if let Some(block) = workspace_map.format_for_prompt() {
         system.push_str("\n\n");
         system.push_str(&block);
+    }
+    let guidance = prompts::render_tool_guidance(["bash", "file_write", "file_edit"]);
+    if !guidance.is_empty() {
+        system.push_str("\n\n");
+        system.push_str(&guidance);
     }
     Ok(system)
 }

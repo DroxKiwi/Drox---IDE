@@ -4,11 +4,12 @@ use std::io::Write;
 use std::sync::Arc;
 
 use anyhow::Context;
-use drox_cli::{language, prompts};
+use drox_cli::prompts;
 use drox_engine::{
     Agent, AgentConfig, AgentEvent, ContextPolicy, JsonlTranscriptSink, PermissionMode,
     SessionError, TranscriptSessionConfig, default_sessions_dir, default_tool_registry,
-    load_memdir, memdir_system_prefix, read_transcript, transcript_path,
+    format_agents_md_for_prompt, format_run_environment, load_memdir, memdir_system_prefix,
+    read_transcript, transcript_path,
 };
 use drox_llm::{ChatOptions, LlmConfig, create_llm_client};
 use drox_tools::ToolContext;
@@ -89,10 +90,17 @@ pub(crate) async fn run_interactive_agent(cli: Cli, prompt: &str) -> anyhow::Res
     let mem = load_memdir(workspace.as_path())
         .await
         .context("lecture MEMORY.md / DROX.md")?;
-    let base_system = merge_optional_system(cli.system.clone(), memdir_system_prefix(&mem));
-    let mut base_system = prompts::prepend_core_system_prompt(base_system);
+    let mut base_system = prompts::CORE_SYSTEM_PROMPT.to_string();
     base_system.push_str("\n\n");
-    base_system.push_str(prompts::CLOUD_FULL_SAME_MESSAGE_SUPPLEMENT);
+    base_system.push_str(&format_run_environment(workspace.as_path()));
+    if let Some(agents) = format_agents_md_for_prompt(workspace.as_path()).await {
+        base_system.push_str("\n\n");
+        base_system.push_str(&agents);
+    }
+    if let Some(extra) = merge_optional_system(cli.system.clone(), memdir_system_prefix(&mem)) {
+        base_system.push_str("\n\n");
+        base_system.push_str(&extra);
+    }
     // Sprint M1 — listing des sessions archivées injecté en début de prompt.
     // Échec silencieux : un dossier .drox/memory/sessions/ illisible ne
     // doit pas casser le démarrage CLI.
@@ -117,12 +125,7 @@ pub(crate) async fn run_interactive_agent(cli: Cli, prompt: &str) -> anyhow::Res
         base_system.push_str("\n\n");
         base_system.push_str(&block);
     }
-    let base_system = Some(base_system);
-    let lang = language::from_env();
-    if let Some(ref l) = lang {
-        tracing::info!(language = %l.display, "langue principale appliquée");
-    }
-    let mut system_merged = language::merge_into_system(base_system, lang.as_ref());
+    let mut system_merged = Some(base_system);
 
     let sessions_dir = cli
         .session_dir
@@ -169,6 +172,11 @@ pub(crate) async fn run_interactive_agent(cli: Cli, prompt: &str) -> anyhow::Res
     if let Some(block) = workspace_map.format_for_prompt() {
         base_for_map.push_str("\n\n");
         base_for_map.push_str(&block);
+    }
+    let guidance = prompts::render_tool_guidance(["bash", "file_write", "file_edit"]);
+    if !guidance.is_empty() {
+        base_for_map.push_str("\n\n");
+        base_for_map.push_str(&guidance);
     }
     system_merged = Some(base_for_map);
 

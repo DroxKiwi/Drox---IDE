@@ -3,16 +3,23 @@
 use super::*;
 
 #[test]
-fn cloud_full_same_message_directs_independent_calls() {
-    let txt = CLOUD_FULL_SAME_MESSAGE_SUPPLEMENT;
-    assert!(txt.contains("this message"));
-    assert!(txt.contains("separate areas"));
-    assert!(txt.contains("one `task`"));
-    assert!(txt.contains("`ask_user_question` is alone"));
-    assert!(!txt.contains("todo_write"));
-    assert!(!txt.contains("[phase:"));
-    assert!(NATIVE_THINKING_CLOUD_FULL_SUPPLEMENT.contains("tool calls of that step"));
-    assert!(NATIVE_THINKING_CLOUD_FULL_SUPPLEMENT.contains("no phase marker"));
+fn core_covers_parallel_calls_and_thinking_supplement_stays() {
+    assert!(CORE_SYSTEM_PROMPT.contains("Independent calls"));
+    assert!(CORE_SYSTEM_PROMPT.contains("ask_user_question"));
+    assert!(!CORE_SYSTEM_PROMPT.contains("[phase:"));
+    assert!(NATIVE_THINKING_CLOUD_FULL_SUPPLEMENT.is_empty());
+    assert!(CORE_SYSTEM_PROMPT.contains("<system-update>"));
+}
+
+#[test]
+fn tool_guidance_follows_exposed_names() {
+    let g = render_tool_guidance(["bash", "file_edit"]);
+    assert!(g.contains("Prefer dedicated tools"));
+    assert!(g.contains("file_edit"));
+    assert!(!g.contains("file_write` to create"));
+    let both = render_tool_guidance(["file_write", "file_edit"]);
+    assert!(both.contains("replace one entirely on purpose"));
+    assert!(both.contains("edits` can stack"));
 }
 
 #[test]

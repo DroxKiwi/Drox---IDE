@@ -249,11 +249,13 @@ fn build_request<'a>(
 /// - `Content::ToolResult` (rôle tool) → `content = result_content`.
 fn message_to_wire(m: &Message) -> ChatMessage {
     let mut text = String::new();
+    let mut thinking = String::new();
     let mut tool_calls = Vec::new();
     let mut images = Vec::new();
 
     for block in &m.content {
         match block {
+            Content::Reasoning { text: t } => thinking.push_str(t),
             Content::Text { text: t } => text.push_str(t),
             Content::Image { data, .. } => {
                 images.push(data.clone());
@@ -287,6 +289,11 @@ fn message_to_wire(m: &Message) -> ChatMessage {
     ChatMessage {
         role: role_to_str(m.role),
         content: text,
+        thinking: if thinking.is_empty() {
+            None
+        } else {
+            Some(thinking)
+        },
         tool_calls,
         images,
     }
@@ -331,6 +338,7 @@ fn normalize_system_messages_for_ollama(messages: Vec<ChatMessage>) -> Vec<ChatM
         out.push(ChatMessage {
             role: "system",
             content: leading_systems.join("\n\n"),
+            thinking: None,
             tool_calls: Vec::new(),
             images: Vec::new(),
         });
@@ -729,12 +737,14 @@ mod tests {
             ChatMessage {
                 role: "system",
                 content: String::new(),
+                thinking: None,
                 tool_calls: vec![],
                 images: vec![],
             },
             ChatMessage {
                 role: "user",
                 content: "hi".into(),
+                thinking: None,
                 tool_calls: vec![],
                 images: vec![],
             },

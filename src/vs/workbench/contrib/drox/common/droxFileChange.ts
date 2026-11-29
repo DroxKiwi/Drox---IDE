@@ -6,7 +6,7 @@
 // allow-any-unicode-comment-file
 
 import { isAbsolute, join, normalize } from '../../../../base/common/path.js';
-import { applyEdits, parseFileEditInput } from './droxFileEdit.js';
+import { applyEdits, IDroxEditOp, parseFileEditInput } from './droxFileEdit.js';
 import { languageIdForFile } from './droxFileLanguage.js';
 import {
 	DroxFileMutationToolName,
@@ -35,6 +35,10 @@ export interface IDroxFileChangePayload {
 	readonly canUndo?: boolean;
 	/** Snapshot disque `.drox/diff-snapshots/{toolId}.before` pour diff éditeur. */
 	readonly beforeSnapshotUri?: string;
+	/** Nombre d'extraits `file_edit` (carte hunks, pas fichier entier). */
+	readonly hunkCount?: number;
+	/** 1-based : première ligne touchée (ouvrir l'éditeur ici, pas en tête de fichier). */
+	readonly revealLine?: number;
 }
 
 /** Message hôte → webview : carte diff fichier dans le fil de chat. */
@@ -47,7 +51,56 @@ export function asFileChangeHostMessage(
 	return { kind: 'fileChange', ...change, ...(toolId ? { toolId } : {}) };
 }
 
-/** Compte les +/- d'un diff unifié (lib `similar` / `droxUnifiedDiff`). */
+/** Diff unifié **par extraits** (`old_string` / `new_string`), pas le fichier entier. */
+export function fileEditHunkDiff(pathLabel: string, edits: readonly IDroxEditOp[]): string {
+	const lines: string[] = [`--- ${pathLabel}`, `+++ ${pathLabel}`];
+	const n = edits.length;
+	for (let i = 0; i < n; i++) {
+		const edit = edits[i]!;
+		lines.push(`@@ excerpt ${i + 1}/${n} @@`);
+		for (const row of edit.old_string.split(/\r?\n/)) {
+			lines.push(`-${row}`);
+		}
+		for (const row of edit.new_string.split(/\r?\n/)) {
+			lines.push(`+${row}`);
+		}
+	}
+	return lines.join('\n');
+}
+
+export function enrichFromFileEdits(
+	base: IDroxFileChangePayload,
+	edits: readonly IDroxEditOp[],
+	beforeContent?: string,
+): IDroxFileChangePayload {
+	const diff = fileEditHunkDiff(base.path, edits);
+	const counts = countDiffLines(diff);
+	const revealLine = revealLineFromEdits(beforeContent ?? '', edits);
+	return {
+		...base,
+		diff,
+		content: '',
+		added: counts.added,
+		removed: counts.removed,
+		hunkCount: edits.length,
+		op: 'edit',
+		...(revealLine !== undefined ? { revealLine } : {}),
+	};
+}
+
+/** Première ligne 1-based de `old_string` dans le fichier d'origine. */
+export function revealLineFromEdits(beforeContent: string, edits: readonly IDroxEditOp[]): number | undefined {
+	const needle = (edits[0]?.old_string ?? '').split(/\r?\n/)[0] ?? '';
+	if (!needle || !beforeContent) {
+		return undefined;
+	}
+	const idx = beforeContent.indexOf(needle);
+	if (idx < 0) {
+		return undefined;
+	}
+	return beforeContent.slice(0, idx).split(/\n/).length;
+}
+
 export function countDiffLines(diff: string): { added: number; removed: number } {
 	let added = 0;
 	let removed = 0;
@@ -152,7 +205,9 @@ export async function buildProposedFileChangeFromToolArgs(
 	if (toolName === 'file_edit') {
 		try {
 			const parsed = parseFileEditInput(normalized);
-			const after = applyEdits(before, parsed.edits);
+			if (before) {
+				applyEdits(before, parsed.edits);
+			}
 			const base: IDroxFileChangePayload = {
 				...pendingBase,
 				op: 'edit',
@@ -161,7 +216,7 @@ export async function buildProposedFileChangeFromToolArgs(
 				diff: '',
 				content: '',
 			};
-			return enrichFileChangePayload(base, before, after);
+			return enrichFromFileEdits(base, parsed.edits, before);
 		} catch {
 			return {
 				...pendingBase,
@@ -248,6 +303,19 @@ export async function resolveFileChangePayload(
 	const base = buildFileChangePayload(workspaceRoot, toolName, out, pendingArgs, options);
 	if (!base) {
 		return null;
+	}
+	if (toolName === 'file_edit') {
+		const args = normalizeToolArguments(pendingArgs);
+		if (args) {
+			try {
+				const parsed = parseFileEditInput(args);
+				if (parsed.edits.length > 0) {
+					return enrichFromFileEdits(base, parsed.edits, beforeContent);
+				}
+			} catch {
+				// fallback full-file below
+			}
+		}
 	}
 	if (base.diff || base.content) {
 		return base;

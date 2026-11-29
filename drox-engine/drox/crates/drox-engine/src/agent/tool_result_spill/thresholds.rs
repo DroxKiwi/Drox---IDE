@@ -6,6 +6,12 @@ pub(crate) const TOOL_RESULT_SPILL_THRESHOLD_BYTES: usize = 24 * 1024;
 /// Seuil plus bas pour les dumps lecture (C1).
 pub(crate) const READ_HEAVY_SPILL_THRESHOLD_BYTES: usize = 8 * 1024;
 
+/// `file_read` reste entier jusqu'à la fenêtre outil (50 Ko).
+pub(crate) const FILE_READ_SPILL_THRESHOLD_BYTES: usize = 50 * 1024;
+
+/// `grep` est déjà borné à 8 Ko par l'outil. Le spill ne doit pas recouper ce JSON.
+pub(crate) const GREP_SPILL_THRESHOLD_BYTES: usize = 24 * 1024;
+
 /// **F1** — livraison Explore : garder inline jusqu’à ce plafond.
 ///
 /// `explore_artifact_read` était en read-heavy (8 KiB) → spillait le kind
@@ -29,14 +35,18 @@ pub(super) fn is_explore_delivery_tool(tool_name: &str) -> bool {
 fn is_read_heavy_tool(tool_name: &str) -> bool {
 	matches!(
 		tool_name,
-		"file_read" | "grep" | "glob" | "explore_index_list" | "explore_index_search" | "notebook_read"
+		"file_read" | "glob" | "explore_index_list" | "explore_index_search" | "notebook_read"
 	)
 }
 
 /// Seuil spill selon l’outil.
 #[must_use]
 pub(crate) fn spill_threshold_for_tool(tool_name: &str) -> usize {
-	if is_explore_delivery_tool(tool_name) {
+	if tool_name == "file_read" {
+		FILE_READ_SPILL_THRESHOLD_BYTES
+	} else if tool_name == "grep" {
+		GREP_SPILL_THRESHOLD_BYTES
+	} else if is_explore_delivery_tool(tool_name) {
 		EXPLORE_DELIVERY_SPILL_THRESHOLD_BYTES
 	} else if is_read_heavy_tool(tool_name) {
 		READ_HEAVY_SPILL_THRESHOLD_BYTES

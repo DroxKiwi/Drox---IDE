@@ -16,7 +16,8 @@ pub(super) fn history_probe_snapshot(messages: &[Message]) -> Vec<HistoryProbeEn
             let mut tools = Vec::new();
             for block in &message.content {
                 match block {
-                    Content::Text { text: block_text } => {
+                    Content::Text { text: block_text }
+                    | Content::Reasoning { text: block_text } => {
                         chars += block_text.chars().count();
                         text.push_str(block_text);
                     }

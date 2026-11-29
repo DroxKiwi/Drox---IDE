@@ -330,6 +330,9 @@ pub(crate) async fn consume_stream(
 /// Ajoute le message assistant au log de conversation (`text` + `tool_uses`).
 pub(crate) fn push_assistant_message(messages: &mut Vec<Message>, outcome: &TurnOutcome) {
     let mut blocks = Vec::new();
+    if !outcome.thinking.trim().is_empty() {
+        blocks.push(Content::reasoning(&outcome.thinking));
+    }
     if !outcome.text.is_empty() {
         blocks.push(Content::text(&outcome.text));
     }

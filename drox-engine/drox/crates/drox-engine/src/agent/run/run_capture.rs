@@ -105,7 +105,9 @@ fn one_message_chars(message: &Message) -> usize {
         .content
         .iter()
         .map(|block| match block {
-            Content::Text { text } | Content::ToolResult { content: text, .. } => text.chars().count(),
+            Content::Text { text }
+            | Content::Reasoning { text }
+            | Content::ToolResult { content: text, .. } => text.chars().count(),
             Content::ToolUse { input, .. } => input.to_string().chars().count(),
             Content::Image { data, .. } => data.len(),
             _ => 0,

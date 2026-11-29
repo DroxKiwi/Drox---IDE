@@ -42,6 +42,28 @@ export function markDroxReleaseNotesSeen(storageService: IStorageService, versio
 
 export function getDroxReleaseNotesItems(version: string): readonly string[] {
 	switch (version) {
+		case '1.6.11':
+			return [
+				localize('drox.releaseNotes.1611.newsHead', 'Nouveautés'),
+				localize('drox.releaseNotes.1611.oneProfile', '+ Un seul comportement moteur, celui de l’ancien profil LLM. Plus de variante selon la taille du modèle.'),
+				localize('drox.releaseNotes.1611.parallel', '+ Lectures, recherches et modifications indépendantes dans le même message, jusqu’à 8 appels.'),
+				localize('drox.releaseNotes.1611.surface', '+ La surface d’outils (core / standard / full / custom) est le seul levier pour retirer des outils.'),
+				localize('drox.releaseNotes.1611.defaultSurface', '+ Surface par défaut standard. ask_user_question et todo_write restent toujours actifs.'),
+				localize('drox.releaseNotes.1611.closure', '+ Une réponse sans appel d’outil termine le run. Un todo ouvert ne retient pas la clôture.'),
+				localize('drox.releaseNotes.1611.paths', '+ file_read accepte jusqu’à 8 chemins dans le même appel.'),
+				localize('drox.releaseNotes.1611.readPage', '+ Sans plage, file_read s’arrête à 2 000 lignes ou 50 Ko, avec numéros N| et next_start_line.'),
+				localize('drox.releaseNotes.1611.grep', '+ grep renvoie chemin, ligne et fragment ; assez pour éditer sans relire le fichier.'),
+				localize('drox.releaseNotes.1611.write', '+ file_write crée ou remplace volontairement. Une retouche passe par file_edit (edits empilés).'),
+				localize('drox.releaseNotes.1611.caps', '+ Plafonds de résultat : file_read 50 Ko, grep 8 Ko, chaque flux bash 12 Ko.'),
+				localize('drox.releaseNotes.1611.harness', '+ Harness court. AGENTS.md racine au premier tour. Raisonnement natif persisté. Nudges d’un seul tour.'),
+				localize('drox.releaseNotes.1611.hunks', '+ Carte file_edit : extraits empilés. L’éditeur s’ouvre à la première ligne touchée.'),
+				localize('drox.releaseNotes.1611.fixHead', 'Corrections'),
+				localize('drox.releaseNotes.1611.noTodoGate', '+ Plus d’obligation todo_write avant une modification, ni marqueur answering / done.'),
+				localize('drox.releaseNotes.1611.situation', '+ La carte de situation est une note moteur. Une erreur d’outil reste dans le résultat d’outil.'),
+				localize('drox.releaseNotes.1611.bash', '+ bash : timeout ou code 1 avec du texte n’est plus une erreur d’outil. Spill grep 24 Ko.'),
+				localize('drox.releaseNotes.1611.zip', '+ Un zip-diff fichier entier n’écrase plus les extraits. Un second Envoyer pendant un run est ignoré.'),
+				localize('drox.releaseNotes.1611.noProfiles', '− Profils SLM / MLM / LLM et drox.engine.profile. Un ancien réglage local-9b / local-27b est ignoré.'),
+			];
 		case '1.6.10':
 			return [
 				localize('drox.releaseNotes.1610.newsHead', 'Nouveautés'),
@@ -230,6 +252,11 @@ export function getDroxReleaseNotesDetail(version: string): string {
 
 export function getDroxReleaseNotesLeadMessage(version: string): string {
 	switch (version) {
+		case '1.6.11':
+			return localize(
+				'drox.releaseNotes.1611.message',
+				'Un seul comportement moteur, clôture sans outil, outils groupés, harness court, et cartes d’édition par extraits.',
+			);
 		case '1.6.10':
 			return localize(
 				'drox.releaseNotes.1610.message',

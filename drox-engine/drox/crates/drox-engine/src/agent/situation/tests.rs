@@ -32,13 +32,14 @@ fn format_includes_marker_and_fields() {
 }
 
 #[test]
-fn format_uses_error_as_sole_constraint() {
+fn format_does_not_put_tool_error_in_constraint() {
 	let snap = SituationSnapshot {
 		last_tool_error: Some("path escapes workspace".into()),
 		..Default::default()
 	};
 	let s = format_situation_card(&snap);
-	assert!(s.contains("constraint: last_tool_error: path escapes workspace"));
+	assert!(s.contains("constraint: engine note only"));
+	assert!(!s.contains("last_tool_error"));
 	assert_eq!(situation_card_body_line_count(&s), SITUATION_CARD_BODY_LINES);
 }
 
@@ -167,71 +168,27 @@ fn note_successful_file_read_normalizes_and_counts() {
 }
 
 #[test]
-fn rotating_file_read_detects_multi_path_spin() {
-	use std::collections::VecDeque;
-	let mut recent = VecDeque::new();
-	let paths = [
-		"a.tsx", "b.tsx", "a.tsx", "c.tsx", "b.tsx", "a.tsx", // 6 reads, a×3 b×2 c×1
-	];
-	let mut triggered = false;
-	for p in paths {
-		triggered = note_rotating_file_read(&mut recent, "file_read", &json!({ "path": p }));
-	}
-	assert!(triggered);
-	assert!(rotating_file_read_should_nudge(&recent));
-	clear_rotating_file_read_window(&mut recent);
-	assert!(!rotating_file_read_should_nudge(&recent));
-}
-
-#[test]
-fn rotating_file_read_ignores_short_or_single_path() {
-	use std::collections::VecDeque;
-	let mut recent = VecDeque::new();
-	for _ in 0..6 {
-		assert!(!note_rotating_file_read(
-			&mut recent,
-			"file_read",
-			&json!({ "path": "only.tsx" })
-		));
-	}
-	assert!(!rotating_file_read_should_nudge(&recent));
-}
-
-#[test]
-fn repeated_file_read_stubs_after_threshold() {
-	use drox_prompts::REPEATED_FILE_READ_NUDGE_THRESHOLD;
+fn repeated_file_read_does_not_stub() {
 	let mut counts = std::collections::HashMap::new();
 	let args = json!({ "path": "src/app/docs/page.tsx" });
-	assert!(should_stub_repeated_file_read(&counts, "file_read", &args).is_none());
-	for _ in 0..REPEATED_FILE_READ_NUDGE_THRESHOLD {
+	for _ in 0..6 {
 		note_successful_file_read(&mut counts, "file_read", &args);
 	}
-	let stub = should_stub_repeated_file_read(&counts, "file_read", &args);
-	assert!(stub.is_some());
-	let (path, n) = stub.unwrap();
-	assert_eq!(path, "src/app/docs/page.tsx");
-	assert_eq!(n, REPEATED_FILE_READ_NUDGE_THRESHOLD);
-	let v = repeated_file_read_stub_value(&path, n);
-	assert_eq!(v["already_read"], true);
-	assert!(v.get("size_bytes").is_none());
-	assert!(v["content"].as_str().unwrap().contains("does not mean it is empty"));
+	assert!(should_stub_repeated_file_read(&counts, "file_read", &args).is_none());
 }
 
 #[test]
 fn applied_write_clears_the_file_read_count() {
-	use drox_prompts::REPEATED_FILE_READ_NUDGE_THRESHOLD;
 	let mut counts = std::collections::HashMap::new();
 	let read = json!({ "path": r"atelier_rust\src\json.rs" });
-	for _ in 0..REPEATED_FILE_READ_NUDGE_THRESHOLD {
-		note_successful_file_read(&mut counts, "file_read", &read);
-	}
-	assert!(should_stub_repeated_file_read(&counts, "file_read", &read).is_some());
+	note_successful_file_read(&mut counts, "file_read", &read);
+	assert_eq!(counts.len(), 1);
 	forget_file_read_after_mutation(
 		&mut counts,
 		"file_write",
 		&json!({ "path": "atelier_rust/src/json.rs" }),
 	);
-	assert!(should_stub_repeated_file_read(&counts, "file_read", &read).is_none());
+	assert!(counts.is_empty());
 }
 
 #[test]

@@ -92,7 +92,7 @@ async fn hallucinated_phase_tool_skips_permission_ask_and_surfaces_engine_hint()
             } if output
                 .get("error")
                 .and_then(|v| v.as_str())
-                .is_some_and(|s| s.contains("phase markers are NOT tools"))
+                .is_some_and(|s| s.contains("no phase tool"))
         )
     });
     assert!(

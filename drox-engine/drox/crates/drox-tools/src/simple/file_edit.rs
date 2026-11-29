@@ -178,19 +178,16 @@ pub(super) fn apply_edits(original: &str, edits: &[EditOp]) -> Result<String, To
             )));
         }
         if edit.replace_all {
-            if !current.contains(&edit.old_string) {
-                return Err(ToolError::edit_failed(format!(
-                    "edit #{idx}: old_string not found"
-                )));
+            if current.contains(&edit.old_string) {
+                current = current.replace(&edit.old_string, &edit.new_string);
+            } else {
+                current = fuzzy_replace(&current, &edit.old_string, &edit.new_string, true, idx)?;
             }
-            current = current.replace(&edit.old_string, &edit.new_string);
         } else {
             let count = current.matches(&edit.old_string).count();
             match count {
                 0 => {
-                    return Err(ToolError::edit_failed(format!(
-                        "edit #{idx}: old_string not found"
-                    )));
+                    current = fuzzy_replace(&current, &edit.old_string, &edit.new_string, false, idx)?;
                 }
                 1 => {
                     current = current.replacen(&edit.old_string, &edit.new_string, 1);
@@ -206,7 +203,117 @@ pub(super) fn apply_edits(original: &str, edits: &[EditOp]) -> Result<String, To
     Ok(current)
 }
 
-/// Produit un diff unifié court (`--unified=3`) entre deux contenus.
+/// Remplace quand l'extrait exact est absent, après avoir aligné les fins de ligne,
+/// les espaces en fin de ligne, les guillemets et les tirets. Les octets hors du
+/// passage trouvé restent ceux du fichier.
+fn fuzzy_replace(
+    current: &str,
+    old: &str,
+    new: &str,
+    replace_all: bool,
+    idx: usize,
+) -> Result<String, ToolError> {
+    let (hay, bounds) = fuzzy_view(current);
+    let (needle, _) = fuzzy_view(old);
+    if needle.is_empty() {
+        return Err(ToolError::edit_failed(format!(
+            "edit #{idx}: old_string not found"
+        )));
+    }
+    let mut hits = Vec::new();
+    let mut from = 0;
+    while let Some(pos) = hay[from..].find(&needle) {
+        hits.push(from + pos);
+        from += pos + needle.len();
+    }
+    if hits.is_empty() {
+        return Err(ToolError::edit_failed(format!(
+            "edit #{idx}: old_string not found"
+        )));
+    }
+    if !replace_all && hits.len() != 1 {
+        let n = hits.len();
+        return Err(ToolError::edit_failed(format!(
+            "edit #{idx}: old_string found {n} times (need unique or replace_all=true)"
+        )));
+    }
+    let mut spans: Vec<(usize, usize)> = hits
+        .into_iter()
+        .map(|at| {
+            let start = bounds[at];
+            let end = bounds[at + needle.len()];
+            (start, end)
+        })
+        .collect();
+    spans.sort_by_key(|span| span.0);
+    let mut out = current.to_string();
+    for (start, end) in spans.into_iter().rev() {
+        if start > end || end > out.len() {
+            return Err(ToolError::edit_failed(format!(
+                "edit #{idx}: old_string not found"
+            )));
+        }
+        out.replace_range(start..end, new);
+    }
+    Ok(out)
+}
+
+/// Vue normalisée et, pour chaque octet de cette vue, l'index d'origine juste après.
+fn fuzzy_view(src: &str) -> (String, Vec<usize>) {
+    let bytes = src.as_bytes();
+    let mut i = 0;
+    let mut out = String::new();
+    let mut bounds = vec![0usize];
+    while i < bytes.len() {
+        if bytes[i] == b'\r' && i + 1 < bytes.len() && bytes[i + 1] == b'\n' {
+            out.push('\n');
+            i += 2;
+            bounds.push(i);
+            continue;
+        }
+        if bytes[i] == b' ' || bytes[i] == b'\t' {
+            let mut j = i;
+            while j < bytes.len() && (bytes[j] == b' ' || bytes[j] == b'\t') {
+                j += 1;
+            }
+            let at_eol = j == bytes.len() || bytes[j] == b'\n' || bytes[j] == b'\r';
+            if at_eol {
+                i = j;
+                continue;
+            }
+        }
+        let ch = src[i..].chars().next().unwrap_or('\u{FFFD}');
+        let next = i + ch.len_utf8();
+        match map_fuzzy_char(ch) {
+            Some(mapped) => {
+                out.push_str(mapped);
+                i = next;
+                for _ in 0..mapped.len() {
+                    bounds.push(i);
+                }
+            }
+            None => {
+                out.push(ch);
+                i = next;
+                for _ in 0..ch.len_utf8() {
+                    bounds.push(i);
+                }
+            }
+        }
+    }
+    (out, bounds)
+}
+
+fn map_fuzzy_char(ch: char) -> Option<&'static str> {
+    Some(match ch {
+        '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}' => "'",
+        '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{201F}' => "\"",
+        '\u{2010}' | '\u{2011}' | '\u{2012}' | '\u{2013}' | '\u{2014}' | '\u{2015}' | '\u{2212}' => "-",
+        '\u{00A0}' | '\u{2002}' | '\u{2003}' | '\u{2004}' | '\u{2005}' | '\u{2006}' | '\u{2007}'
+        | '\u{2008}' | '\u{2009}' | '\u{200A}' | '\u{202F}' | '\u{205F}' | '\u{3000}' => " ",
+        _ => return None,
+    })
+}
 fn unified_diff(path: &Utf8PathBuf, before: &str, after: &str) -> String {
     crate::diff_util::unified_line_diff(path.as_str(), before, after)
 }
@@ -381,5 +488,16 @@ mod tests {
         .unwrap();
         assert!(diff.contains("-beta"));
         assert!(diff.contains("+gamma"));
+    }
+
+    #[test]
+    fn crlf_and_trailing_space_still_match() {
+        let updated = apply_edits("a\r\nhello \r\nb\r\n", &[EditOp {
+            old_string: "hello\n".to_string(),
+            new_string: "world\n".to_string(),
+            replace_all: false,
+        }])
+        .unwrap();
+        assert_eq!(updated, "a\r\nworld\nb\r\n");
     }
 }

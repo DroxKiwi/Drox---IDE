@@ -1,5 +1,6 @@
 //! Tool `bash` — exécute une commande shell sous le workspace.
 
+use std::collections::HashMap;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -93,6 +94,16 @@ fn kill_pid(pid: u32) {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, Deserialize, JsonSchema, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum BashLifetime {
+    /// Terminal fermé à la fin du run (chemin IDE).
+    #[default]
+    Run,
+    /// Terminal laissé après le run (chemin IDE).
+    Persist,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct BashInput {
     pub command: String,
@@ -100,6 +111,12 @@ pub struct BashInput {
     pub description: Option<String>,
     #[serde(default)]
     pub timeout_ms: Option<u64>,
+    /// Même contrat que l'IDE : `run` (défaut) ou `persist`. Le fallback moteur ignore la valeur.
+    #[serde(default)]
+    pub lifetime: BashLifetime,
+    /// Réutilise un PTY `persist` identifié. Absent + `persist` = nouveau terminal.
+    #[serde(default)]
+    pub terminal_id: Option<String>,
 }
 
 pub struct BashTool;
@@ -144,6 +161,7 @@ impl Tool for BashTool {
 
         let started = Instant::now();
         let cwd = ctx.effective_workspace();
+        let _ = (args.lifetime, args.terminal_id);
         let mut cmd = build_shell_command(&command);
         cmd.current_dir(cwd.as_std_path())
             .stdin(Stdio::null())
@@ -233,6 +251,132 @@ impl Tool for BashTool {
     }
 }
 
+#[allow(dead_code)]
+struct BgSession {
+    child: Child,
+    buffers: Arc<Mutex<StreamBuffers>>,
+    command: String,
+}
+
+#[allow(dead_code)]
+fn background_sessions() -> &'static tokio::sync::Mutex<HashMap<String, BgSession>> {
+    static SESSIONS: std::sync::OnceLock<tokio::sync::Mutex<HashMap<String, BgSession>>> =
+        std::sync::OnceLock::new();
+    SESSIONS.get_or_init(|| tokio::sync::Mutex::new(HashMap::new()))
+}
+
+#[allow(dead_code)]
+async fn spawn_background(
+    ctx: &ToolContext,
+    command: &str,
+    cwd: &Utf8Path,
+    description: Option<String>,
+) -> Result<Value, ToolError> {
+    let started = Instant::now();
+    let mut cmd = build_shell_command(command);
+    cmd.current_dir(cwd.as_std_path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let mut child = cmd.spawn().map_err(|e| ToolError::io(cwd.to_owned(), e))?;
+    let pid = child.id().unwrap_or(0);
+    let buffers = Arc::new(Mutex::new(StreamBuffers::default()));
+    if let Some(out) = child.stdout.take() {
+        let bufs = Arc::clone(&buffers);
+        let ctx_pipe = ctx.clone();
+        tokio::spawn(async move {
+            read_pipe_tail(out, StreamKind::Stdout, bufs, ctx_pipe, started).await;
+        });
+    }
+    if let Some(err) = child.stderr.take() {
+        let bufs = Arc::clone(&buffers);
+        let ctx_pipe = ctx.clone();
+        tokio::spawn(async move {
+            read_pipe_tail(err, StreamKind::Stderr, bufs, ctx_pipe, started).await;
+        });
+    }
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let snapshot = buffers.lock().await.clone();
+    let id = pid.to_string();
+    background_sessions().lock().await.insert(
+        id.clone(),
+        BgSession {
+            child,
+            buffers,
+            command: command.to_string(),
+        },
+    );
+    let mut value = stream_result(command, cwd, &snapshot);
+    value["background"] = json!(true);
+    value["session"] = json!(id);
+    value["pid"] = json!(pid);
+    value["exit_code"] = Value::Null;
+    value["timed_out"] = json!(false);
+    value["description"] = json!(description);
+    Ok(value)
+}
+
+#[allow(dead_code)]
+async fn control_background(session: &str, stop: bool) -> Result<Value, ToolError> {
+    let mut map = background_sessions().lock().await;
+    let Some(mut running) = map.remove(session) else {
+        return Err(ToolError::invalid_args(format!(
+            "unknown background session: {session}"
+        )));
+    };
+    if stop {
+        let _ = running.child.start_kill();
+        if let Some(pid) = running.child.id() {
+            let _ = tokio::task::spawn_blocking(move || kill_pid(pid)).await;
+        }
+        drop(running);
+        return Ok(json!({
+            "session": session,
+            "stopped": true,
+            "background": true,
+        }));
+    }
+    let exited = running
+        .child
+        .try_wait()
+        .map_err(|e| ToolError::io(camino::Utf8PathBuf::from("."), e))?;
+    let snapshot = running.buffers.lock().await.clone();
+    let mut value = stream_result(&running.command, &camino::Utf8PathBuf::from("."), &snapshot);
+    value["session"] = json!(session);
+    value["background"] = json!(true);
+    value["running"] = json!(exited.is_none());
+    value["exit_code"] = json!(exited.and_then(|status| status.code()));
+    if exited.is_none() {
+        map.insert(session.to_string(), running);
+    }
+    Ok(value)
+}
+
+async fn read_pipe_tail<R>(
+    mut reader: R,
+    kind: StreamKind,
+    buffers: Arc<Mutex<StreamBuffers>>,
+    _ctx: ToolContext,
+    _started: Instant,
+) where
+    R: tokio::io::AsyncRead + Unpin,
+{
+    let mut chunk = [0u8; 4096];
+    loop {
+        match reader.read(&mut chunk).await {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                let mut guard = buffers.lock().await;
+                match kind {
+                    StreamKind::Stdout => guard.stdout.push_keeping_tail(&chunk[..n]),
+                    StreamKind::Stderr => guard.stderr.push_keeping_tail(&chunk[..n]),
+                }
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 struct StreamHalf {
     text: String,
@@ -257,6 +401,23 @@ impl StreamHalf {
             return;
         }
         self.text.push_str(&String::from_utf8_lossy(chunk));
+    }
+
+    fn push_keeping_tail(&mut self, chunk: &[u8]) {
+        self.bytes += chunk.len();
+        if self.binary || bytes_look_binary(chunk) {
+            self.binary = true;
+            self.text.clear();
+            return;
+        }
+        self.text.push_str(&String::from_utf8_lossy(chunk));
+        if self.text.len() > MAX_STREAM_BYTES {
+            let mut cut = self.text.len() - MAX_STREAM_BYTES;
+            while cut < self.text.len() && !self.text.is_char_boundary(cut) {
+                cut += 1;
+            }
+            self.text.drain(..cut);
+        }
     }
 
     fn display(&self) -> String {
@@ -817,5 +978,21 @@ mod tests {
         let stdout = v["stdout"].as_str().unwrap_or("");
         assert!(stdout.contains("Body not inlined"), "{stdout}");
         assert!(!stdout.contains("binary-body-should-not-appear"), "{stdout}");
+    }
+
+    #[test]
+    fn description_mentions_windows_curl_exe() {
+        assert!(drox_prompts::BASH_TOOL_DESCRIPTION.contains("curl.exe"));
+        assert!(drox_prompts::BASH_TOOL_DESCRIPTION.contains("terminal_id"));
+    }
+
+    #[test]
+    fn schema_exposes_lifetime_not_background() {
+        let schema = serde_json::to_value(schemars::schema_for!(BashInput)).unwrap();
+        let text = schema.to_string();
+        assert!(text.contains("lifetime"), "{text}");
+        assert!(text.contains("terminal_id"), "{text}");
+        assert!(!text.contains("background"), "{text}");
+        assert!(!text.contains("\"stop\""), "{text}");
     }
 }

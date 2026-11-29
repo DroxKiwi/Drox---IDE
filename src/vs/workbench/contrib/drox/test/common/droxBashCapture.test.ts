@@ -81,7 +81,7 @@ suite('Drox bash tool result (lot result)', () => {
 		);
 	});
 
-	test('timed_out and non-zero exit are errors', () => {
+	test('timed_out without output is an error, output keeps the result', () => {
 		assert.strictEqual(
 			droxBashResultIsToolError({
 				command: 'x',
@@ -95,14 +95,36 @@ suite('Drox bash tool result (lot result)', () => {
 		);
 		assert.strictEqual(
 			droxBashResultIsToolError({
+				command: 'npm run dev',
+				exit_code: null,
+				stdout: 'Ready',
+				stderr: '',
+				timed_out: true,
+				duration_ms: 60_000,
+			}),
+			false,
+		);
+		assert.strictEqual(
+			droxBashResultIsToolError({
 				command: 'x',
 				exit_code: 1,
-				stdout: 'fail',
+				stdout: '',
 				stderr: '',
 				timed_out: false,
 				duration_ms: 10,
 			}),
 			true,
+		);
+		assert.strictEqual(
+			droxBashResultIsToolError({
+				command: 'git config core.eol',
+				exit_code: 1,
+				stdout: 'CRLF=102',
+				stderr: '',
+				timed_out: false,
+				duration_ms: 10,
+			}),
+			false,
 		);
 	});
 

@@ -23,6 +23,8 @@ pub(crate) struct LoopDetector {
     last_tools_call_sig: Option<u64>,
     last_tools_output_sig: Option<u64>,
     tools_progress_strike: u32,
+    /// Dernier tour `grep` seul a renvoyé des correspondances.
+    grep_returned_content: bool,
 }
 
 impl LoopDetector {
@@ -39,10 +41,11 @@ impl LoopDetector {
         self.tools_progress_strike = 0;
         self.last_tools_call_sig = None;
         self.last_tools_output_sig = None;
+        self.grep_returned_content = false;
     }
 
     pub(crate) fn observe(&mut self, outcome: &TurnOutcome) -> LoopDecision {
-        let text_h = combine_hash(hash_text(&outcome.text), hash_text(&outcome.thinking));
+        let text_h = hash_text(&outcome.text);
         let body_h = hash_text(&outcome.text);
         let tools_h = hash_tool_calls(&outcome.tool_calls);
         let tools_family_h = hash_tool_calls_family(&outcome.tool_calls);
@@ -98,7 +101,12 @@ impl LoopDetector {
         }
 
         // 1) Famille bash/grep normalisée.
+        // Un grep qui a déjà renvoyé le contenu demandé ne coupe pas les outils.
         if family_repeat {
+            let grep_only = outcome.tool_calls.iter().all(|c| c.name == "grep");
+            if grep_only && self.grep_returned_content {
+                return LoopDecision::Warn { kind: "tool_family" };
+            }
             self.family_strike = self.family_strike.saturating_add(1);
             return escalate("tool_family", self.family_strike);
         } else if targeted_family {
@@ -142,6 +150,7 @@ impl LoopDetector {
 
         self.last_tools_call_sig = Some(call_sig);
         self.last_tools_output_sig = Some(out_sig);
+        self.grep_returned_content = grep_output_has_matches(calls, output_blob);
 
         if !same_call {
             self.tools_progress_strike = 0;
@@ -154,4 +163,11 @@ impl LoopDetector {
         self.tools_progress_strike = self.tools_progress_strike.saturating_add(1);
         escalate("tools", self.tools_progress_strike)
     }
+}
+
+fn grep_output_has_matches(calls: &[PendingToolCall], output: &str) -> bool {
+    if calls.is_empty() || calls.iter().any(|call| call.name != "grep") {
+        return false;
+    }
+    output.contains("\"matches\":[") && !output.contains("\"matches\":[]")
 }

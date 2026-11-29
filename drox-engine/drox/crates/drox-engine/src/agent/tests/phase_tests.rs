@@ -309,13 +309,13 @@ async fn answering_phase_alone_does_not_terminate_loop() {
     assert!(matches!(events.last(), Some(AgentEvent::Stop { .. })));
 }
 
-/// Explore child (E2) : `[phase: answering]` sans tool → Stop (pas de DONE_ONLY).
+/// Explore child : tour sans outil → Stop (même clôture que le parent).
 #[tokio::test]
-async fn explore_execution_stops_on_answering_without_done() {
+async fn explore_execution_stops_on_turn_without_tools() {
 	let llm = Arc::new(ScriptedLlm::new(vec![vec![
 		StreamEvent::Start,
 		StreamEvent::TextDelta {
-			text: "[phase: answering]\nNotes: src/app/docs trouvé.\n".into(),
+			text: "Notes: src/app/docs trouvé.\n".into(),
 		},
 		StreamEvent::Stop {
 			reason: StopReason::EndTurn,
@@ -335,19 +335,12 @@ async fn explore_execution_stops_on_answering_without_done() {
 	let events: Vec<&AgentEvent> = raw.iter().filter_map(|r| r.as_ref().ok()).collect();
 	assert!(
 		matches!(events.last(), Some(AgentEvent::Stop { .. })),
-		"explore answering must Stop immediately; got {:?}",
+		"explore empty-tool turn must Stop immediately; got {:?}",
 		raw.last()
 	);
 	assert!(
 		!raw.iter().any(|r| matches!(r, Err(EngineError::LoopDetected { .. }))),
 		"must not loop-detect on explore close"
-	);
-	assert_eq!(
-		events
-			.iter()
-			.filter(|e| matches!(e, AgentEvent::PhaseEnter { phase } if *phase == Phase::Answering))
-			.count(),
-		1
 	);
 }
 

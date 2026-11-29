@@ -10,10 +10,7 @@ use crate::entry::{PromptAudience, PromptEntry, PromptIntent, PromptStrength};
 
 pub const REPEATED_FILE_READ_NUDGE_THRESHOLD: u32 = 3;
 
-pub const REPEATED_FILE_READ_NUDGE: &str = "STOP re-reading the same file.\n\
-    Same path already `file_read` successfully — do not re-call it (nor bash Get-Content/cat/type).\n\
-    **Pick ONE:** act/answer · one focused `task` then merge · new path or clearly new line range.\n\
-    Re-reading the same path burns context.";
+pub const REPEATED_FILE_READ_NUDGE: &str = "";
 
 pub const REPEATED_FILE_READ_ENTRY: PromptEntry = PromptEntry {
 	id: "gates.repeated_file_read",
@@ -31,23 +28,7 @@ pub const REPEATED_FILE_READ_ENTRY: PromptEntry = PromptEntry {
 
 // ── Done-driven completion ──────────────────────────────────────────────────
 
-pub const NUDGE_PROMPT: &str = "Have you fully completed the user's objective?\n\
-    \n\
-    **IMPORTANT — read this before acting:** This is an engine reminder, NOT \
-    a user reply. Do NOT treat it as user approval.\n\
-    \n\
-    **Before `[phase: done]`, the engine enforces this order** (a later step is \
-    refused until earlier ones are clear):\n\
-    1. At least one `[phase: answering]` must have happened in the run.\n\
-    2. If your todo list still has `pending` / `in_progress` items → call \
-    `todo_write` to close them (or keep working). Bare `[phase: done]` will be refused.\n\
-    3. If your last answering asked the user a question and you are waiting → \
-    emit ONLY `[phase: done]` and stop (do not start new work).\n\
-    4. Otherwise: `[phase: answering]` + final Markdown reply + `[phase: done]`.\n\
-    \n\
-    - If work remains: `[phase: reading]` or `[phase: acting]` then a real tool \
-    call in the same reply. Intent prose alone (\"I should verify…\") does not \
-    end the turn.";
+pub const NUDGE_PROMPT: &str = "";
 
 pub const NUDGE_PROMPT_ENTRY: PromptEntry = PromptEntry {
 	id: "gates.continue_without_done",
@@ -167,17 +148,8 @@ pub const INTENT_ONLY_WRITE_MAX_NUDGES: u32 = 2;
 // ── Loop detection ──────────────────────────────────────────────────────────
 
 pub const LOOP_DETECTED_NUDGE_PROMPT: &str = "You just repeated the exact same \
-output (text and/or tool call) as your previous turn. This is a loop — \
-continuing will not converge.\n\nDecide NOW between two paths:\n\n\
-1. **Change approach**: identify what's actually missing or wrong (a \
-permission denial? a stale tool result? a misread file?) and try a \
-different tool, different args, or a different angle. State the new \
-hypothesis in `[phase: reading]` or `[phase: acting]` BEFORE acting.\n\n\
-2. **Conclude**: if you genuinely have nothing more to do, emit \
-`[phase: answering]` with your final answer in Markdown, then \
-`[phase: done]`.\n\n\
-Repeating the same content again escalates: tools will be removed, then the \
-run will be closed automatically.";
+output as your previous turn. Change tool or arguments, or write the final answer \
+with no tool call. Repeating again turns tools off, then closes the run.";
 
 pub const LOOP_DETECTED_ENTRY: PromptEntry = PromptEntry {
 	id: "gates.loop_detected",
@@ -190,14 +162,9 @@ pub const LOOP_DETECTED_ENTRY: PromptEntry = PromptEntry {
 	body: LOOP_DETECTED_NUDGE_PROMPT,
 };
 
-pub const LOOP_TOOL_FAMILY_NUDGE_PROMPT: &str = "You are repeating the same shell/search \
-tool family with only cosmetic changes (case, retry labels, duplicated commands). \
-That will not converge.\n\n\
-1. **Stop retrying the same findstr/grep/bash** — treat empty stdout + exit 1 as \
-\"no matches\" (not a crash), OR switch to `file_read` / `codebase_search`.\n\
-2. **Or conclude**: `[phase: answering]` with what you already know, then `[phase: done]`.\n\n\
-Repeating the same search family again escalates: tools will be removed, then \
-the run will be closed automatically.";
+pub const LOOP_TOOL_FAMILY_NUDGE_PROMPT: &str = "You are repeating the same shell or search \
+with only cosmetic changes. Empty output is a result. Read or edit the file, or write \
+the final answer with no tool call. Repeating again turns tools off, then closes the run.";
 
 pub const LOOP_TOOL_FAMILY_ENTRY: PromptEntry = PromptEntry {
 	id: "gates.loop_tool_family",
@@ -210,14 +177,8 @@ pub const LOOP_TOOL_FAMILY_ENTRY: PromptEntry = PromptEntry {
 	body: LOOP_TOOL_FAMILY_NUDGE_PROMPT,
 };
 
-pub const LOOP_FORCE_CONCLUDE_PROMPT: &str = "LOOP ESCALATION — tools are DISABLED for \
-this turn. Do not attempt any tool call.\n\n\
-You were stuck repeating the same approach. Finish the run NOW:\n\
-1. `[phase: answering]` — honest status: what is done, what is blocked, what the \
-user should do next (short).\n\
-2. `[phase: done]` — mandatory.\n\n\
-If you output tools or repeat the same stall, the engine will close the run \
-for you.";
+pub const LOOP_FORCE_CONCLUDE_PROMPT: &str = "CRITICAL - TOOLS ARE OFF FOR THIS TURN\n\
+Write a text-only summary of work so far. Do not call tools. Include what was done, what remains, and what to do next.";
 
 pub const LOOP_FORCE_CONCLUDE_ENTRY: PromptEntry = PromptEntry {
 	id: "gates.loop_force_conclude",
@@ -310,16 +271,7 @@ pub const RUN_OBJECTIVE_ENTRY: PromptEntry = PromptEntry {
 };
 
 pub fn run_objective_system_block(objective: &str) -> String {
-	format!(
-		"## Locked objective (user request)\n{}\n\n\
-         Objective fidelity:\n\
-         - A discovered inconsistency is NOT an implicit task: use `scope_defer` \
-         or `ask_user_question` before widening scope.\n\
-         - No global audit or refactor until this objective is met.\n\
-         - Before `[phase: done]`, briefly state in your last `[phase: answering]` \
-         how the objective is satisfied.",
-		objective.trim()
-	)
+	format!("## Locked objective (user request)\n{}\n", objective.trim())
 }
 
 pub const RUN_OBJECTIVE_DONE_ENTRY: PromptEntry = PromptEntry {

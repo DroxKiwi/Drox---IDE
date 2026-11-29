@@ -97,7 +97,12 @@ pub fn parse_file_read_output(output: &Value) -> Option<FileReadContent> {
     let lines = content
         .lines()
         .enumerate()
-        .map(|(i, line)| (start + i as u64, line.to_string()))
+        .map(|(i, line)| match line.split_once('|') {
+            Some((n, rest)) if n.chars().all(|c| c.is_ascii_digit()) && !n.is_empty() => {
+                (n.parse::<u64>().unwrap_or(start + i as u64), rest.to_string())
+            }
+            _ => (start + i as u64, line.to_string()),
+        })
         .collect();
     Some(FileReadContent {
         path,
@@ -158,7 +163,7 @@ mod tests {
     fn parses_numbered_lines() {
         let out = serde_json::json!({
             "path": "src/main.rs",
-            "content": "fn main() {}\n",
+            "content": "10|fn main() {}\n",
             "start_line": 10,
             "size_bytes": 12,
             "truncated": false

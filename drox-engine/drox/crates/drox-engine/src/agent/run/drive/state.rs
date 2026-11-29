@@ -10,6 +10,7 @@ use super::super::super::config::EngineProfile;
 use super::super::super::context_load::ContextLoadSnapshot;
 use super::super::super::loop_detect::{LoopDecision, LoopDetector};
 use super::super::super::session_intent::SessionFrames;
+use super::super::super::instruction_delta::InstructionDelta;
 use super::super::super::situation::ExploreCoveredPaths;
 use crate::memory::MemoryTracker;
 
@@ -22,6 +23,9 @@ pub(super) struct DriveState {
     pub(super) ctx: ToolContext,
     pub(super) memory_tracker: MemoryTracker,
     pub(super) messages: Vec<Message>,
+    /// One-shot harness lines for the next LLM request only (not persisted).
+    pub(super) ephemeral_instructions: Vec<String>,
+    pub(super) instruction_delta: InstructionDelta,
     pub(super) session_frames: SessionFrames,
     pub(super) transcript_cursor: usize,
     pub(super) seen_answering_in_run: bool,
@@ -91,4 +95,13 @@ pub(super) struct DriveState {
     pub(super) last_turn_input_tokens: usize,
     /// Une récupération basic après overflow provider par tour LLM.
     pub(super) context_overflow_retry_used: bool,
+}
+
+impl DriveState {
+    pub(super) fn queue_ephemeral(&mut self, text: impl Into<String>) {
+        let t = text.into();
+        if !t.trim().is_empty() {
+            self.ephemeral_instructions.push(t);
+        }
+    }
 }

@@ -10,8 +10,9 @@ use drox_engine::{
     EngineSubagentExecutor, JsonlTranscriptSink, LayeredConfig, MemoryRuntime, PermissionEngine,
     PermissionMode, PermissionPolicy, SessionError, SessionNotesHandle, SubagentSettings,
     TranscriptSessionConfig, WorkspaceMapStore, default_sessions_dir, default_tool_registry,
-    format_sessions_listing_for_prompt, list_sessions, load_memdir, load_sessions_listing,
-    memdir_system_prefix, read_session_ui_stats, read_transcript, session_ui_stats_path,
+    format_agents_md_for_prompt, format_run_environment, format_sessions_listing_for_prompt,
+    list_sessions, load_memdir, load_sessions_listing, memdir_system_prefix,
+    read_session_ui_stats, read_transcript, session_ui_stats_path,
     summarize_run, transcript_path, truncate_after_last_user, write_session_ui_stats,
     write_transcript,
 };
@@ -197,11 +198,17 @@ pub(super) async fn build_agent_setup(
     } else {
         None
     };
-    let base_system = merge_optional_system(params.system.clone(), mem_prefix);
-    let mut base_system =
-        crate::prompts::prepend_core_system_prompt(base_system);
+    let mut base_system = crate::prompts::CORE_SYSTEM_PROMPT.to_string();
     base_system.push_str("\n\n");
-    base_system.push_str(crate::prompts::CLOUD_FULL_SAME_MESSAGE_SUPPLEMENT);
+    base_system.push_str(&format_run_environment(workspace.as_path()));
+    if let Some(agents) = format_agents_md_for_prompt(workspace.as_path()).await {
+        base_system.push_str("\n\n");
+        base_system.push_str(&agents);
+    }
+    if let Some(extra) = merge_optional_system(params.system.clone(), mem_prefix) {
+        base_system.push_str("\n\n");
+        base_system.push_str(&extra);
+    }
     if memory_enabled {
         // Sprint M1 — listing court des sessions archivées (≤ 10 entrées).
         let memory_listing =
@@ -265,30 +272,8 @@ pub(super) async fn build_agent_setup(
         base_system.push_str(&block);
     }
     let base_system = Some(base_system);
-    let lang = crate::language::from_env();
-    if let Some(ref l) = lang {
-        tracing::debug!(language = %l.display, "langue principale appliquée (jsonrpc)");
-    }
-    let mut system_merged = crate::language::merge_into_system(base_system, lang.as_ref());
-    if params.native_thinking == Some(true) {
-        tracing::debug!(
-            marker = "c3.supplement",
-            kind = "native_thinking",
-            "dogfood: session supplement appended (flag)"
-        );
-        let thinking = crate::prompts::native_thinking_supplement_for_profile(
-            drox_engine::EngineProfile::CloudFull,
-        );
-        match &mut system_merged {
-            Some(s) => {
-                s.push_str("\n\n");
-                s.push_str(thinking);
-            }
-            None => {
-                system_merged = Some(thinking.to_string());
-            }
-        }
-    }
+    let mut system_merged = base_system;
+    let _ = crate::language::from_env();
 
     let allow_outside_legacy = params.allow_outside_workspace.unwrap_or(false);
     let allow_outside_read = params
@@ -322,26 +307,6 @@ pub(super) async fn build_agent_setup(
         }
     }
 
-    if params.subagents_enabled.unwrap_or(false) {
-        tracing::debug!(
-            marker = "c3.supplement",
-            kind = "explore",
-            "dogfood: session supplement appended (flag)"
-        );
-        let supplement = crate::prompts::subagents_explore_supplement_for_profile(
-            drox_engine::EngineProfile::CloudFull,
-        );
-        match &mut system_merged {
-            Some(s) => {
-                s.push_str("\n\n");
-                s.push_str(supplement);
-            }
-            None => {
-                system_merged = Some(supplement.to_string());
-            }
-        }
-    }
-
     let apply = params.apply_edits.unwrap_or(false);
 
     let mut disabled_tools = params.disabled_tools.clone();
@@ -355,6 +320,14 @@ pub(super) async fn build_agent_setup(
 
     if let Some(prompt) = system_merged.as_mut() {
         *prompt = omit_disabled_tool_docs(prompt, &disabled_tools);
+        let exposed = ["bash", "file_write", "file_edit"]
+            .into_iter()
+            .filter(|n| !disabled_tools.iter().any(|d| d == n));
+        let guidance = crate::prompts::render_tool_guidance(exposed);
+        if !guidance.is_empty() {
+            prompt.push_str("\n\n");
+            prompt.push_str(&guidance);
+        }
     }
     if let Some(notice) = format_disabled_tools_notice(&disabled_tools) {
         match &mut system_merged {
@@ -443,7 +416,8 @@ pub(super) async fn build_agent_setup(
         .with_scope_deferred(scope_deferred)
         .with_workspace_map(workspace_map.clone())
         .with_drox_ignore(drox_ignore)
-        .with_agent_run_id(run_id);
+        .with_agent_run_id(run_id)
+        .with_background_jobs(Arc::new(drox_tools::BackgroundJobHub::new()));
     if let Some(ref sid) = params.session_id {
         ctx = ctx.with_chat_session_id(sid.clone());
     }
@@ -694,8 +668,8 @@ fn format_disabled_tools_notice(disabled: &[String]) -> Option<String> {
         return None;
     }
     Some(format!(
-        "\n\n## Outils indisponibles dans ce workspace\n\
-         L'utilisateur a **désactivé** les outils suivants — ne tente pas de les appeler : {}.",
+        "\n\n## Tools disabled in this workspace\n\
+         The user **disabled** the following tools — do not call them: {}.",
         names.join(", ")
     ))
 }

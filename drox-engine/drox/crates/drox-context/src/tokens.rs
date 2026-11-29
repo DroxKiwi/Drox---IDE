@@ -38,7 +38,7 @@ pub trait TokenCounter: Send + Sync {
     /// version JSON de son input, comme côté TS).
     fn count_content(&self, content: &Content) -> usize {
         match content {
-            Content::Text { text } => self.count_text(text),
+            Content::Text { text } | Content::Reasoning { text } => self.count_text(text),
             Content::ToolUse { name, input, .. } => {
                 let serialized = serde_json::to_string(input).unwrap_or_default();
                 self.count_text(name) + self.count_text(&serialized)
@@ -168,7 +168,7 @@ impl TokenCounter for TiktokenCounter {
 /// compteur de tokens en obtienne une estimation représentative.
 fn content_to_canonical_string(content: &Content) -> String {
     match content {
-        Content::Text { text } => text.clone(),
+        Content::Text { text } | Content::Reasoning { text } => text.clone(),
         Content::ToolUse { name, input, .. } => {
             format!("{name} {input}", input = json!(input))
         }

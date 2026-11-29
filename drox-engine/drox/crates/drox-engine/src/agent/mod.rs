@@ -51,6 +51,7 @@ pub mod history_transport;
 pub mod session_intent;
 pub mod situation;
 pub mod consume_llm_stream;
+pub(crate) mod instruction_delta;
 mod todo_text_salvage;
 
 #[cfg(test)]

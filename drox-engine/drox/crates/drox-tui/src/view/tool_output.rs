@@ -46,8 +46,13 @@ pub fn format_file_read_finish(
         let max_lines = line_limit(expanded, MAX_BODY_LINES, MAX_BODY_LINES_EXPANDED);
         let line_max = char_limit(expanded);
         for (i, line) in content.lines().take(max_lines).enumerate() {
-            let n = start + i as u64;
-            lines.push(format!("    L{n:>4}| {}", truncate(line, line_max)));
+            let (n, text) = match line.split_once('|') {
+                Some((num, rest)) if !num.is_empty() && num.chars().all(|c| c.is_ascii_digit()) => {
+                    (num.parse::<u64>().unwrap_or(start + i as u64), rest)
+                }
+                _ => (start + i as u64, line),
+            };
+            lines.push(format!("    L{n:>4}| {}", truncate(text, line_max)));
         }
         let total = content.lines().count();
         if total > max_lines {

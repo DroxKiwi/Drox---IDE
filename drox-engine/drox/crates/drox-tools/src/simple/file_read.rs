@@ -14,9 +14,9 @@ use crate::path_util::resolve_under_workspace;
 use crate::tool::Tool;
 
 /// Borne sur le nombre de lignes renvoyées (fenêtre par défaut et mode plage).
-const MAX_RANGE_LINES: u32 = 400;
-/// Le fragment renvoyé tient dans le plafond lecture (8 Ko), avant le tour suivant.
-const MAX_RANGE_OUTPUT_BYTES: usize = 8 * 1024;
+const MAX_RANGE_LINES: u32 = 2_000;
+/// Même plafond qu'OpenCode et Pi : 50 Ko, ou 2 000 lignes, selon ce qui arrive avant.
+const MAX_RANGE_OUTPUT_BYTES: usize = 50 * 1024;
 /// Plusieurs chemins dans un seul appel. Au-delà, le modèle découpe.
 const MAX_PATHS: usize = 8;
 
@@ -48,7 +48,7 @@ struct FileReadOutput {
     end_line: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lines_returned: Option<u32>,
-    /// Prochaine ligne 1-based si la fenêtre par défaut n’a pas tout le fichier.
+    /// Prochaine ligne 1-based si le fichier continue après cette fenêtre.
     #[serde(skip_serializing_if = "Option::is_none")]
     next_start_line: Option<u32>,
 }
@@ -230,6 +230,8 @@ async fn read_line_range(
     let mut out = String::new();
     let mut truncated = false;
     let mut count_returned: u32 = 0;
+    let mut last_included: Option<u32> = None;
+    let mut next_start_line = None;
 
     while let Some(line) = lines
         .next_line()
@@ -241,15 +243,23 @@ async fn read_line_range(
             continue;
         }
         if current > end {
+            next_start_line = Some(current);
             break;
         }
-        let addition = format!("{line}\n");
+        if count_returned >= MAX_RANGE_LINES {
+            truncated = true;
+            next_start_line = Some(current);
+            break;
+        }
+        let addition = format!("{current}|{line}\n");
         if out.len() + addition.len() > MAX_RANGE_OUTPUT_BYTES {
             truncated = true;
+            next_start_line = Some(current);
             break;
         }
         out.push_str(&addition);
         count_returned += 1;
+        last_included = Some(current);
     }
 
     if current < start {
@@ -264,9 +274,9 @@ async fn read_line_range(
         truncated,
         size_bytes: len,
         start_line: Some(start),
-        end_line: Some(end),
+        end_line: last_included,
         lines_returned: Some(count_returned),
-        next_start_line: None,
+        next_start_line,
     };
     Ok(serde_json::to_value(out)?)
 }
@@ -313,11 +323,23 @@ mod tests {
             )
             .await
             .unwrap();
-        assert_eq!(out["content"], "L2\nL3\n");
+        assert_eq!(out["content"], "2|L2\n3|L3\n");
         assert_eq!(out["start_line"], 2);
         assert_eq!(out["end_line"], 3);
         assert_eq!(out["lines_returned"], 2);
         assert_eq!(out["truncated"], false);
+        assert_eq!(out["next_start_line"], 4);
+        let tail = reg
+            .execute_named(
+                "file_read",
+                &ctx,
+                json!({ "path": "x.txt", "start_line": 3, "end_line": 4 }),
+            )
+            .await
+            .unwrap();
+        assert_eq!(tail["content"], "3|L3\n4|L4\n");
+        assert_eq!(tail["truncated"], false);
+        assert!(tail.get("next_start_line").is_none());
     }
 
     #[tokio::test]
@@ -424,10 +446,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn default_window_stops_after_400_lines() {
+    async fn default_window_stops_after_2000_lines() {
         let tmp = tempfile::tempdir().unwrap();
         let root = camino::Utf8PathBuf::from_path_buf(tmp.path().to_path_buf()).unwrap();
-        let body = (1..=401).map(|n| format!("L{n}")).collect::<Vec<_>>().join("\n");
+        let body = (1..=2_001).map(|n| format!("L{n}")).collect::<Vec<_>>().join("\n");
         tokio::fs::write(root.join("long.txt"), body).await.unwrap();
         let ctx = ToolContext::new(root, false);
         let reg = ToolRegistry::with_simple_tools();
@@ -436,14 +458,14 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(out["truncated"], true);
-        assert_eq!(out["lines_returned"], 400);
+        assert_eq!(out["lines_returned"], 2_000);
         assert_eq!(out["start_line"], 1);
-        assert_eq!(out["end_line"], 400);
-        assert_eq!(out["next_start_line"], 401);
+        assert_eq!(out["end_line"], 2_000);
+        assert_eq!(out["next_start_line"], 2_001);
         let content = out["content"].as_str().unwrap();
         assert!(content.starts_with("1|L1\n"));
-        assert!(content.contains("\n400|L400\n"));
-        assert!(!content.contains("401|"));
+        assert!(content.contains("\n2000|L2000\n"));
+        assert!(!content.contains("2001|"));
     }
 
     #[tokio::test]

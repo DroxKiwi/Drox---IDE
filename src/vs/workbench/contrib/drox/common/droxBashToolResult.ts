@@ -13,21 +13,25 @@ import { droxBashShouldRevealTerminal } from './droxBashVisibleTerminal.js';
  *
  * Règles actuelles (dogfood) :
  * - `error` / `skipped` → erreur
- * - `timed_out` → erreur (le modèle doit voir la coupure)
- * - `exit_code` numérique ≠ 0 → erreur
- * - `exit_code` null → **pas** d’erreur à lui seul (inconnu ≠ échec ; stdout utile OK)
+ * - `timed_out` sans stdout ni stderr → erreur
+ * - `exit_code` ≠ 0 sans stdout ni stderr → erreur
+ * - un délai ou un code ≠ 0 qui a déjà du texte reste un résultat
  */
 export function droxBashResultIsToolError(result: IDroxBashExecResult): boolean {
 	if (result.error || result.skipped) {
 		return true;
 	}
-	if (result.timed_out) {
+	if (result.timed_out && !droxBashResultHasOutput(result)) {
 		return true;
 	}
-	if (typeof result.exit_code === 'number' && result.exit_code !== 0) {
+	if (typeof result.exit_code === 'number' && result.exit_code !== 0 && !droxBashResultHasOutput(result)) {
 		return true;
 	}
 	return false;
+}
+
+function droxBashResultHasOutput(result: IDroxBashExecResult): boolean {
+	return Boolean((result.stdout ?? '').trim() || (result.stderr ?? '').trim());
 }
 
 /**

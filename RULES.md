@@ -164,10 +164,10 @@ Fichier : [`README.md`](README.md) à la racine du fork.
 - Introduction : but (IDE IA OSS local, sans télémétrie / cloud imposé).
 - Historique daté (commits / releases) jusqu’à l’ouverture du code.
 - Naissance du projet / usage d’outils d’assistance (Cursor) comme *outil*, pas comme co-auteur Git.
-- Présentation technique pédagogique + liens vers [`docs/engine/`](docs/engine/README.md).
+- Présentation technique pédagogique + liens vers [`docs/docs_produit/engine/`](docs/docs_produit/engine/README.md).
 - Remerciements et licence.
 
-La chronologie moteur détaillée et les schémas opératoires vivent dans **`docs/engine/`** et l’historique versionné sous `docs/1.x/` — pas dans un second README bilingue.
+La chronologie moteur détaillée et les schémas opératoires vivent dans **`docs/docs_produit/engine/`** et l’historique versionné sous `docs/1.x/` — pas dans un second README bilingue.
 ---
 
 ## 6. Travail avec les agents IA (Cursor, etc.)

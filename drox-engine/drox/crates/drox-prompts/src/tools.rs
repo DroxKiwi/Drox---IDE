@@ -40,14 +40,15 @@ tool_prompt!(
 	"file_read",
 	claims: &["outside_ws.file_read=always"],
 	"Reads a UTF-8 file. One file: `path`. Several: `paths` (max 8), each on the default window; one error does not drop the others. \
-Without bounds: the first lines numbered `N|`, stopped at 400 lines or 8 KiB. \
-Both `start_line` and `end_line` continue a single path (`next_start_line` says where). \
+Lines come back numbered `N|` (file line numbers; the prefix is not file content). \
+Without bounds: the first 2000 lines or 50 KiB. Both `start_line` and `end_line` continue a single path (`next_start_line` says where the file continues). \
 Absolute paths are allowed. Images, audio and video return a metadata fiche, no body."
 );
 
 pub const TASK_TOOL_DESCRIPTION: &str = "\
-Launch a read-only Explore child in its own context. It returns a short report you act on. \
-Use it for a module, docs, or several files. For 1–2 known files, read them yourself. Explore never edits.
+Launch a read-only Explore child in its own context. Returns immediately with `{ session_id, status: \"running\" }`. \
+Do not poll; you will get a user message `<background-result kind=\"task\">` with the report when the child is idle. \
+Use it for a module, docs, or several files. Explore never edits.
 
 `title` (short), `description` (goal + folders; absolute paths outside the workspace are allowed), \
 `subagent_type`=`explore`, optional `thoroughness`=`quick|medium|very thorough`, \
@@ -133,10 +134,12 @@ tool_prompt!(
 	BASH_TOOL_ENTRY,
 	"tools.bash.description",
 	"bash",
-	"Runs one shell command (cmd.exe on Windows, sh elsewhere). No stdin. \
-Does not require `todo_write`. On Windows use `dir` and `findstr`. \
+	"Runs one command in the user's terminal (PowerShell on Windows). Prefer a dedicated `cwd` argument over `cd` in the command. \
+Windows PowerShell: `curl` is an alias; use `curl.exe`. \
+`lifetime`: `run` (default, terminal closes when the run ends) or `persist` (stays open after the run). \
+Optional `terminal_id`: reuse that persist PTY; omit it with `persist` to open a new one. \
 Do not edit project files through the shell: use `file_write` / `file_edit` / `delete_path`. \
-stdout and stderr each stop at 12 KiB. Timeout defaults to ~60s; on timeout the command is killed."
+stdout stops at 12 KiB. Timeout defaults to ~60s; on `persist`, a timeout leaves the command running in that terminal (do not treat it as a failed tool)."
 );
 
 tool_prompt!(
@@ -144,7 +147,8 @@ tool_prompt!(
 	FILE_WRITE_TOOL_ENTRY,
 	"tools.file_write.description",
 	"file_write",
-	"Creates or overwrites a text file. A small file is one call. \
+	"Creates a new file or replaces an entire file on purpose. \
+Do not use it to change a few lines of an existing file — use `file_edit` (`edits` can stack several excerpts in one call). \
 In apply mode, writes to disk; otherwise returns a proposal."
 );
 
@@ -153,7 +157,10 @@ tool_prompt!(
 	FILE_EDIT_TOOL_ENTRY,
 	"tools.file_edit.description",
 	"file_edit",
-	"Replaces one exact `old_string` with `new_string` (`replace_all` to replace every copy). \
+	"Targeted edits on an existing file. Each item in `edits` is `old_string` → `new_string` (`replace_all` to replace every copy). \
+Stack several excerpts in one `edits` array when they are in the same file; call `file_edit` in parallel for different files. \
+`old_string` is a short unique excerpt, without the `N|` line prefix and without large unchanged regions. Nearby changes are one edit. \
+If the exact excerpt is missing, matching ignores CRLF vs LF, trailing spaces, and typographic quotes or dashes. \
 In apply mode, writes to disk; otherwise returns the diff."
 );
 
@@ -197,20 +204,15 @@ tool_prompt!(
 	TODO_WRITE_TOOL_ENTRY,
 	"tools.todo_write.description",
 	"todo_write",
-	"Creates / updates the to-do list for the current session. The engine \
-         requires **at least one call per user response**, even for a \
-         single step (e.g. \"Answer the question\"): list your micro-tasks \
-         then update them as you go. \
-         Always send **the full list**: replace mode, previous state \
+	"Optional plan for multi-step work; never required. Creates / updates the \
+         to-do list. Always send **the full list**: replace mode, previous state \
          is overwritten. Statuses: `pending` | `in_progress` | `completed` | \
          `cancelled`. Keep at most **one** item in `in_progress` at a time. \
-         Mark `in_progress` BEFORE starting a step, `completed` \
-         IMMEDIATELY after.\n\n\
-         REQUIRED input format — an object with ONE `todos` key containing \
-         an array of items `{ id, content, status }`:\n\
-         {\"todos\": [ {\"id\": \"1\", \"content\": \"Answer the question\", \"status\": \"in_progress\"} ]}\n\
-         Do NOT send a flat object `{id, content, status}` or a bare array: \
-         always use the wrapper `todos: [...]`."
+         Mark `in_progress` BEFORE starting a step, `completed` IMMEDIATELY after.\n\n\
+         Input — an object with ONE `todos` key containing an array of \
+         `{ id, content, status }`:\n\
+         {\"todos\": [ {\"id\": \"1\", \"content\": \"…\", \"status\": \"pending\"} ]}\n\
+         Do NOT send a flat object `{id, content, status}` or a bare array."
 );
 
 tool_prompt!(
@@ -477,3 +479,28 @@ static TOOL_ENTRIES: [PromptEntry; 38] = [
 	LIST_MCP_RESOURCES_TOOL_ENTRY,
 	READ_MCP_RESOURCE_TOOL_ENTRY,
 ];
+
+/// Puces harness selon les outils encore exposés (OpenCode `OPENCODE_TOOL_GUIDANCE`).
+#[must_use]
+pub fn render_tool_guidance<S: AsRef<str>>(names: impl IntoIterator<Item = S>) -> String {
+	let set: std::collections::HashSet<String> = names
+		.into_iter()
+		.map(|s| s.as_ref().trim().to_string())
+		.filter(|s| !s.is_empty())
+		.collect();
+	let mut lines: Vec<&str> = Vec::new();
+	if set.contains("bash") {
+		lines.push("- Prefer dedicated tools over shell commands; fall back to the shell when a tool cannot do what you need.");
+		lines.push("- Do not chain shell commands with separators like `echo \"====\";` or `printf '---'`; the output becomes noisy in a way that makes the user's side of the conversation worse.");
+	}
+	if set.contains("file_write") {
+		lines.push("- Use `file_write` only to create a file or replace one entirely on purpose. Prefer `file_edit` for targeted changes.");
+	}
+	if set.contains("file_edit") {
+		lines.push("- Use `file_edit` for targeted changes (`edits` can stack several excerpts in one call; parallel `file_edit` for different files). `old_string` is a unique excerpt, no `N|` prefix; fuzzy match if the exact excerpt is missing.");
+	}
+	if lines.is_empty() {
+		return String::new();
+	}
+	format!("# Tool guidance\n\n{}", lines.join("\n"))
+}

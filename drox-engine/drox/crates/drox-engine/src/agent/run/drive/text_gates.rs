@@ -108,17 +108,10 @@ impl Agent {
             return Turn::Stop;
         }
 
-        // Explore child (phase 1) — E2 : answering ou done sans tool = Stop.
-        // La phase rapport moteur écrit le compte-rendu ; pas de DONE_ONLY /
-        // answering-before-done (évite text_only ×3 après nudges de clôture).
-        if self.config.explore_execution
-            && outcome.tool_calls.is_empty()
-            && matches!(outcome.final_phase, Some(Phase::Answering | Phase::Done))
-        {
-            debug!(
-                phase = ?outcome.final_phase,
-                "explore execution — stop (report phase follows)"
-            );
+        // Explore child — même clôture que le parent : tour sans outil = Stop.
+        // Les commits `explore_commit` sont déjà dans le fil ; le rapport suit.
+        if self.config.explore_execution && outcome.tool_calls.is_empty() {
+            debug!("explore execution — stop (no tool calls)");
             self.maybe_persist_session(&st.messages, &st.memory_tracker, &tx)
                 .await;
             let _ = tx
@@ -157,14 +150,7 @@ impl Agent {
             if reply.is_empty() && !st.final_answer_forced && !st.local_empty_turn_nudge_sent {
                 debug!("empty turn, one-shot nudge");
                 st.local_empty_turn_nudge_sent = true;
-                st.messages.push(Message::system(EMPTY_TURN_NUDGE));
-                if let Err(e) = self
-                    .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                    .await
-                {
-                    let _ = tx.send(Err(e)).await;
-                    return Turn::Stop;
-                }
+                st.queue_ephemeral(EMPTY_TURN_NUDGE);
                 return Turn::Next;
             }
             if reply_has_textual_tool_call_outside_code_fences(reply).is_some() {
@@ -254,28 +240,13 @@ impl Agent {
                     } else {
                         LOOP_DETECTED_NUDGE_PROMPT
                     };
-                    st.messages.push(Message::system(nudge));
-                    if let Err(e) = self
-                        .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                        .await
-                    {
-                        let _ = tx.send(Err(e)).await;
-                        return Turn::Stop;
-                    }
+                    st.queue_ephemeral(nudge);
                     return Turn::Next;
                 }
                 LoopDecision::ForceConclude { kind } => {
                     debug!(kind, "boucle — ForceConclude (tools off)");
-                    st.messages
-                        .push(Message::system(LOOP_FORCE_CONCLUDE_PROMPT));
+                    st.queue_ephemeral(LOOP_FORCE_CONCLUDE_PROMPT);
                     st.loop_tools_disabled = true;
-                    if let Err(e) = self
-                        .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                        .await
-                    {
-                        let _ = tx.send(Err(e)).await;
-                        return Turn::Stop;
-                    }
                     return Turn::Next;
                 }
                 LoopDecision::SyntheticDone { kind, turns } => {
@@ -298,47 +269,8 @@ impl Agent {
             Some(loop_decision)
         };
 
-        // Si le modèle n'a pas signé `done` et n'a pas non plus appelé
-        // d'outil ce tour, on l'invite explicitement à choisir : conclure
-        // (`answering` + `done`) ou continuer (`reading` / `acting` + tool).
-        // Aucun compteur séparé : `max_iterations` borne tout.
         if outcome.tool_calls.is_empty() {
-            // Cas typique GLM-4.7-Flash : le modèle a déjà émis sa
-            // réponse en `answering` mais a omis le `[phase: done]`
-            // final.
-            let todos_closed = st.last_todo_pending == 0 && st.last_todo_in_progress == 0;
-            if outcome.final_phase == Some(Phase::Answering)
-                && st.seen_answering_in_run
-                && todos_closed
-            {
-                debug!("answering sans done + todo clôturée — nudge minimal (done seul)");
-                st.consecutive_intent_only_write_nudges = 0;
-                st.done_only_nudge_sent = true;
-                st.messages.push(Message::system(DONE_ONLY_NUDGE_PROMPT));
-                // 1.6.0 L-1 : ne PAS reset — même answering sans done doit
-                // pouvoir strike / text_only-abort (sinon ×12 jusqu'à max_iter).
-                if let Err(e) = self
-                    .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                    .await
-                {
-                    let _ = tx.send(Err(e)).await;
-                    return Turn::Stop;
-                }
-                return Turn::Next;
-            }
-
-            st.consecutive_intent_only_write_nudges = 0;
-            debug!("tour sans tool_call et sans [phase: done] — nudge");
-            st.messages.push(Message::system(NUDGE_PROMPT));
-            // 1.6.0 L-1 : ne PAS reset sur nudge générique.
-            if let Err(e) = self
-                .flush_transcript(&st.messages, &mut st.transcript_cursor)
-                .await
-            {
-                let _ = tx.send(Err(e)).await;
-                return Turn::Stop;
-            }
-            return Turn::Next;
+            return Turn::Stop;
         }
 
         st.consecutive_intent_only_write_nudges = 0;

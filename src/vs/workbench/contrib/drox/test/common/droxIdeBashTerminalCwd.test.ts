@@ -41,7 +41,7 @@ suite('Drox agent terminal stdout marker', () => {
 		const m = '__DROX_BASH_test__';
 		assert.strictEqual(
 			wrapDroxBashCommandWithMarker('git status', m, true),
-			`echo ${m}& git status`,
+			`Write-Output '${m}'; git status`,
 		);
 		assert.strictEqual(
 			wrapDroxBashCommandWithMarker('git status', m, false),

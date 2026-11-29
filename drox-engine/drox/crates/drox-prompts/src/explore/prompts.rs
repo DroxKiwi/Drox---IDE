@@ -26,9 +26,8 @@ pub const EXPLORE_SYSTEM_PROMPT: &str = "You are an **Explore** sub-agent (read-
     - Mid-run text (if any) must stay **telegraphic**: `path` + one short fact. No essays, no \"let me…\".\n\
     \n\
     **How to finish:**\n\
-    - When requested kinds are committed (or you cannot fill more truthfully), emit **one** short \
-      closing turn: `[phase: answering]` then optional `[phase: done]` — **no tool calls** in that turn.\n\
-    - The engine **stops** on `answering`/`done` without tools and assembles artifacts from commits.\n\
+    - When requested kinds are committed (or you cannot fill more truthfully), write **one** short \
+      closing turn with **no tool calls**. The engine stops on that turn and assembles artifacts from commits.\n\
     \n\
     If the task is narrow, stop early. If broad, cover main entry points before concluding.";
 
@@ -42,7 +41,7 @@ pub const EXPLORE_SYSTEM_ENTRY: PromptEntry = PromptEntry {
 	claims: &[
 		"explore.file_read_absolute=same_as_parent",
 		"outside_ws.file_read=always",
-		"explore.execution_stop_on_answering=true",
+		"explore.execution_stop_on_empty_tools=true",
 		"explore.commit=tool_channel",
 		"explore.report.format=commit_kinds",
 	],

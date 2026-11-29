@@ -90,7 +90,17 @@ impl Agent {
         st: &mut DriveState,
         tx: &mpsc::Sender<Result<AgentEvent, EngineError>>,
     ) -> LlmStep {
-        let transport = super::super::super::history_transport::for_model(&st.messages);
+        let mut transport = super::super::super::history_transport::for_model(&st.messages);
+        if let Some(initial) = st.instruction_delta.take_initial() {
+            st.queue_ephemeral(initial);
+        }
+        if !st.ephemeral_instructions.is_empty() {
+            let body = st.ephemeral_instructions.join("\n\n");
+            transport.push(Message::system(format!(
+                "<system-update>\n{body}\n</system-update>"
+            )));
+            st.ephemeral_instructions.clear();
+        }
         if self.config.history_probe {
             let entries = history_probe_snapshot(&transport);
             if tx

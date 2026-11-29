@@ -1,6 +1,6 @@
 # 1.6.11 — notes
 
-**Statut** : décidé, pas encore porté.
+**Statut** : porté sur la branche locale `1.6.11` (clôture Cline, harness CORE court, env + `AGENTS.md` racine, outils alignés IDE / OpenCode). Pas encore shippé.
 **Base** : Drox `1.6.10` (`c1bcea02b8d` sur `main`).
 **Précédent** : [1.6.10](../1.6.10/NOTES.md).
 **But** : raccourcir fortement un run. À ~35 tokens/s, une tâche simple peut prendre ~45 minutes parce que le protocole multiplie les tours, pas parce que l’inférence est lente.
@@ -17,7 +17,7 @@ La sélection de disponibilité des outils pour le modèle reste, et s’ancre d
 
 Rapprocher le prompt système de Cline Act sur trois points : la taille, le découpage, la présentation des outils.
 
-Cline Act tient en une page : un plan bref, plusieurs outils dans le même message, une réponse sans outil qui termine. Le CORE LLM actuel fait ~160 lignes de protocole de phases et sérialise le travail.
+Cline Act tient en une page : un plan bref, plusieurs outils dans le même message, une réponse sans outil qui termine. Le CORE parent est un harness court (clôture, parallélisme, style, sécu). Le mode d’emploi des outils est dans les schémas. Date, `<env>` et `AGENTS.md` racine sont injectés au boot.
 
 ## 3. Fin de run
 

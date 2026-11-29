@@ -61,6 +61,8 @@ pub struct ToolContext {
     /// Commits progressifs + journal L0 de l’Explore enfant (`explore_commit`).
     /// `None` hors run Explore.
     pub explore_commit: Option<ExploreCommitHandle>,
+    /// Jobs `task` (et assimilés) encore running pour ce run parent.
+    pub background_jobs: Option<std::sync::Arc<crate::background_jobs::BackgroundJobHub>>,
 }
 
 impl ToolContext {
@@ -86,6 +88,7 @@ impl ToolContext {
             agent_run_id: None,
             chat_session_id: None,
             explore_commit: None,
+            background_jobs: None,
         }
     }
 
@@ -199,6 +202,16 @@ impl ToolContext {
     #[must_use]
     pub fn with_explore_commit(mut self, handle: ExploreCommitHandle) -> Self {
         self.explore_commit = Some(handle);
+        self
+    }
+
+    /// Builder : hub jobs arrière-plan (`task`).
+    #[must_use]
+    pub fn with_background_jobs(
+        mut self,
+        hub: std::sync::Arc<crate::background_jobs::BackgroundJobHub>,
+    ) -> Self {
+        self.background_jobs = Some(hub);
         self
     }
 

@@ -139,13 +139,15 @@ export function applyEdits(original: string, edits: IDroxEditOp[]): string {
 
 		if (edit.replace_all) {
 
-			if (!current.includes(edit.old_string)) {
+			if (current.includes(edit.old_string)) {
 
-				throw new Error(`edit #${idx}: old_string not found`);
+				current = current.split(edit.old_string).join(edit.new_string);
+
+			} else {
+
+				current = fuzzyReplace(current, edit.old_string, edit.new_string, true, idx);
 
 			}
-
-			current = current.split(edit.old_string).join(edit.new_string);
 
 		} else {
 
@@ -153,17 +155,17 @@ export function applyEdits(original: string, edits: IDroxEditOp[]): string {
 
 			if (count === 0) {
 
-				throw new Error(`edit #${idx}: old_string not found`);
+				current = fuzzyReplace(current, edit.old_string, edit.new_string, false, idx);
 
-			}
-
-			if (count > 1) {
+			} else if (count > 1) {
 
 				throw new Error(`edit #${idx}: old_string found ${count} times (need unique or replace_all=true)`);
 
-			}
+			} else {
 
-			current = current.replace(edit.old_string, edit.new_string);
+				current = current.replace(edit.old_string, edit.new_string);
+
+			}
 
 		}
 
@@ -174,6 +176,119 @@ export function applyEdits(original: string, edits: IDroxEditOp[]): string {
 }
 
 
+
+/** Même rapprochement que `drox_tools::simple::file_edit::fuzzy_replace`. */
+function fuzzyReplace(current: string, oldString: string, newString: string, replaceAll: boolean, idx: number): string {
+	const hay = fuzzyView(current);
+	const needle = fuzzyView(oldString).text;
+	if (needle.length === 0) {
+		throw new Error(`edit #${idx}: old_string not found`);
+	}
+	const hits: number[] = [];
+	let from = 0;
+	while (from <= hay.text.length) {
+		const pos = hay.text.indexOf(needle, from);
+		if (pos < 0) {
+			break;
+		}
+		hits.push(pos);
+		from = pos + needle.length;
+	}
+	if (hits.length === 0) {
+		throw new Error(`edit #${idx}: old_string not found`);
+	}
+	if (!replaceAll && hits.length !== 1) {
+		throw new Error(`edit #${idx}: old_string found ${hits.length} times (need unique or replace_all=true)`);
+	}
+	const spans = hits.map(at => ({
+		start: hay.bounds[at],
+		end: hay.bounds[at + needle.length],
+	})).sort((a, b) => b.start - a.start);
+	let out = current;
+	for (const span of spans) {
+		if (span.start > span.end || span.end > out.length) {
+			throw new Error(`edit #${idx}: old_string not found`);
+		}
+		out = out.slice(0, span.start) + newString + out.slice(span.end);
+	}
+	return out;
+}
+
+function fuzzyView(src: string): { text: string; bounds: number[] } {
+	let i = 0;
+	let text = '';
+	const bounds = [0];
+	while (i < src.length) {
+		if (src.charCodeAt(i) === 13 && i + 1 < src.length && src.charCodeAt(i + 1) === 10) {
+			text += '\n';
+			i += 2;
+			bounds.push(i);
+			continue;
+		}
+		if (src.charCodeAt(i) === 32 || src.charCodeAt(i) === 9) {
+			let j = i;
+			while (j < src.length && (src.charCodeAt(j) === 32 || src.charCodeAt(j) === 9)) {
+				j++;
+			}
+			const atEol = j === src.length || src.charCodeAt(j) === 10 || src.charCodeAt(j) === 13;
+			if (atEol) {
+				i = j;
+				continue;
+			}
+		}
+		const ch = src[i];
+		const mapped = mapFuzzyChar(ch);
+		if (mapped !== undefined) {
+			text += mapped;
+			i += 1;
+			bounds.push(i);
+		} else {
+			text += ch;
+			i += 1;
+			bounds.push(i);
+		}
+	}
+	return { text, bounds };
+}
+
+function mapFuzzyChar(ch: string): string | undefined {
+	switch (ch) {
+		case '\u2018':
+		case '\u2019':
+		case '\u201A':
+		case '\u201B':
+			return "'";
+		case '\u201C':
+		case '\u201D':
+		case '\u201E':
+		case '\u201F':
+			return '"';
+		case '\u2010':
+		case '\u2011':
+		case '\u2012':
+		case '\u2013':
+		case '\u2014':
+		case '\u2015':
+		case '\u2212':
+			return '-';
+		case '\u00A0':
+		case '\u2002':
+		case '\u2003':
+		case '\u2004':
+		case '\u2005':
+		case '\u2006':
+		case '\u2007':
+		case '\u2008':
+		case '\u2009':
+		case '\u200A':
+		case '\u202F':
+		case '\u205F':
+		case '\u3000':
+			return ' ';
+		default:
+			return undefined;
+	}
+}
 
 function occurrences(haystack: string, needle: string): number {
 

@@ -36,6 +36,6 @@ impl CascadeStage for ExecutionStage {
 	}
 
 	fn produces() -> &'static str {
-		"tool evidence + explore_commit kinds (L0 paths_read auto) then [phase: answering]"
+		"tool evidence + explore_commit kinds (L0 paths_read auto) then a turn with no tools"
 	}
 }

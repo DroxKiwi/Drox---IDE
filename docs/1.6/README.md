@@ -47,6 +47,6 @@ Les modèles locaux / flash restent supportés : c’est l’**orchestration** q
 
 - [Hub 1.5](../1.5/README.md)
 - [Opérations release](../release/README.md)
-- [Engine (réf. runtime)](../engine/README.md)
+- [Engine (réf. runtime)](../docs_produit/engine/README.md)
 - [1.6.0 PLAN contexte sérieux](1.6.0/PLAN-CONTEXT-SITUATION.md)
 - [1.6.1 cadrage](1.6.1/CADRAGE.md) — sous-run par défaut, presets véhicule

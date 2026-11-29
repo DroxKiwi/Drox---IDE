@@ -153,6 +153,7 @@
 		const relPath = String(payload.relPath ?? payload.path ?? '?');
 		const added = Number(payload.added ?? 0);
 		const removed = Number(payload.removed ?? 0);
+		const hunkCount = Number(payload.hunkCount ?? 0);
 		const language = String(payload.language ?? 'plaintext');
 		const applied = payload.applied !== false;
 		const cancelled = payload.cancelled === true;
@@ -213,6 +214,12 @@
 
 		const stats = document.createElement('span');
 		stats.className = 'fc-stats';
+		if (hunkCount > 0) {
+			const h = document.createElement('span');
+			h.className = 'fc-hunks';
+			h.textContent = hunkCount === 1 ? '1 excerpt' : `${hunkCount} excerpts`;
+			stats.appendChild(h);
+		}
 		if (added > 0) {
 			const a = document.createElement('span');
 			a.className = 'fc-add';
@@ -270,7 +277,12 @@
 			ev.preventDefault();
 			ev.stopPropagation();
 			if (filePath) {
-				D.vscode.postMessage({ type: 'openFile', filePath });
+				const startLine = Number(payload.revealLine);
+				D.vscode.postMessage({
+					type: 'openFile',
+					filePath,
+					...(Number.isFinite(startLine) && startLine >= 1 ? { startLine } : {}),
+				});
 			}
 		};
 

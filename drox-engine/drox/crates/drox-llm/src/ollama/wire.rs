@@ -28,6 +28,8 @@ pub(super) struct ChatRequest<'a> {
 pub(super) struct ChatMessage {
     pub role: &'static str,
     pub content: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thinking: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub tool_calls: Vec<ChatToolCallWire>,
     /// Images base64 brutes (sans préfixe `data:`), attendues par Ollama pour

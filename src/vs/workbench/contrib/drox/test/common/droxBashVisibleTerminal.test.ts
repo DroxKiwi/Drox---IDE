@@ -7,6 +7,7 @@ import * as assert from 'assert';
 import {
 	createDroxBashStdoutMarker,
 	extractStdoutAfterDroxBashMarker,
+	persistReuseKey,
 	wrapDroxBashCommandWithMarker,
 } from '../../common/droxBash.js';
 import { droxBashShouldRevealTerminal } from '../../common/droxBashVisibleTerminal.js';
@@ -35,12 +36,22 @@ suite('Drox bash visible terminal heuristic', () => {
 	});
 });
 
+suite('Drox persist PTY ids', () => {
+	test('blank terminal_id is a new persist session', () => {
+		assert.strictEqual(persistReuseKey(undefined), undefined);
+		assert.strictEqual(persistReuseKey(''), undefined);
+		assert.strictEqual(persistReuseKey('  '), undefined);
+		assert.strictEqual(persistReuseKey('srv-a'), 'srv-a');
+		assert.notStrictEqual(persistReuseKey('a'), persistReuseKey('b'));
+	});
+});
+
 suite('Drox bash stdout marker (P0)', () => {
 	test('wraps cmd and posix', () => {
 		const m = '__DROX_BASH_test__';
 		assert.strictEqual(
 			wrapDroxBashCommandWithMarker('git status', m, true),
-			`echo ${m}& git status`,
+			`Write-Output '${m}'; git status`,
 		);
 		assert.strictEqual(
 			wrapDroxBashCommandWithMarker('git status', m, false),
