@@ -155,6 +155,7 @@ import {
 	isDroxAgentsChatSessionType,
 	syncDroxArchitectModelFromChatPicker,
 } from '../../../../drox/browser/agents/droxAgentsChatInputIntegration.js';
+import { insertInlineAttachmentChip } from '../../attachments/chatDynamicVariables.js';
 import { registerDroxSmartPasteHandler } from '../../../../drox/browser/agents/droxAgentsSmartPaste.js';
 import { IDroxPasteCandidateService } from '../../../../drox/common/droxPasteCandidateService.js';
 import {
@@ -1765,10 +1766,16 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 				if (!isDroxAgentsChatSessionType(this.getCurrentSessionType())) {
 					return;
 				}
-				this._attachmentModel.addContext(toDroxSmartPasteVariableEntry(
+				const entry = toDroxSmartPasteVariableEntry(
 					`drox-paste-${generateUuid()}`,
 					wireToDroxSmartPasteAttachmentValue(candidate),
-				));
+				);
+				const widget = this._widget;
+				if (widget) {
+					insertInlineAttachmentChip(widget, entry);
+				} else {
+					this._attachmentModel.addContext(entry);
+				}
 			},
 			token => this._attachmentModel.attachments.some(entry => {
 				if (!isDroxSmartPasteVariableEntry(entry)) {
@@ -3609,7 +3616,8 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 		}));
 
 		const attachments = [...this.attachmentModel.attachments.entries()];
-		const hasAttachments = Boolean(attachments.length);
+		const headerAttachments = attachments.filter(([, a]) => !isPasteVariableEntry(a) && !isDroxSmartPasteVariableEntry(a));
+		const hasAttachments = Boolean(headerAttachments.length);
 
 		// Render implicit context (active editor in Ask mode, or selection)
 		let hasImplicitContext = false;
@@ -3679,7 +3687,7 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 		}
 
 
-		for (const [index, attachment] of attachments) {
+		for (const [index, attachment] of headerAttachments) {
 			const resource = URI.isUri(attachment.value) ? attachment.value : isLocation(attachment.value) ? attachment.value.uri : undefined;
 			const range = isLocation(attachment.value) ? attachment.value.range : undefined;
 			const shouldFocusClearButton = index === Math.min(this._indexOfLastAttachedContextDeletedWithKeyboard, this.attachmentModel.size - 1) && this._indexOfLastAttachedContextDeletedWithKeyboard > -1;

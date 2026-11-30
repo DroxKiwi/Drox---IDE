@@ -46,23 +46,32 @@ export function createWorkbenchDialogOptions(options: Partial<IDialogOptions>, k
 }
 
 export function createBrowserAboutDialogDetails(productService: IProductService): { title: string; details: string; detailsToCopy: string } {
-	const detailString = (useAgo: boolean): string => {
-		return localize('aboutDetail',
-			"Version: {0}\nCommit: {1}\nDate: {2}\nBrowser: {3}",
-			productService.version || 'Unknown',
-			productService.commit || 'Unknown',
-			productService.date ? `${productService.date}${useAgo ? ' (' + fromNow(new Date(productService.date), true) + ')' : ''}` : 'Unknown',
-			navigator.userAgent
-		);
-	};
+	const droxVersion = productService.droxVersion ?? productService.version ?? 'Unknown';
+	const commit = productService.commit || 'Unknown';
+	const dateLine = productService.date
+		? `${productService.date} (${fromNow(new Date(productService.date), true)})`
+		: 'Unknown';
+	const dateLineCopy = productService.date ?? 'Unknown';
 
-	const details = detailString(true);
-	const detailsToCopy = detailString(false);
+	const details = localize('aboutDroxDetailBrowser',
+		"Version: {0}\nCommit: {1}\nDate: {2}",
+		droxVersion,
+		commit,
+		dateLine
+	);
+	const detailsToCopy = localize('aboutDroxDetailBrowserCopy',
+		"Version: {0}\nCommit: {1}\nDate: {2}\nVS Code: {3}\nBrowser: {4}",
+		droxVersion,
+		commit,
+		dateLineCopy,
+		productService.version || 'Unknown',
+		navigator.userAgent
+	);
 
 	return {
 		title: productService.nameLong,
-		details: details,
-		detailsToCopy: detailsToCopy
+		details,
+		detailsToCopy
 	};
 }
 

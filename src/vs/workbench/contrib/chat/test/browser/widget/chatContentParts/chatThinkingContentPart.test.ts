@@ -13,7 +13,7 @@ import { mainWindow } from '../../../../../../../base/browser/window.js';
 import { workbenchInstantiationService } from '../../../../../../test/browser/workbenchTestServices.js';
 import { IConfigurationService } from '../../../../../../../platform/configuration/common/configuration.js';
 import { TestConfigurationService } from '../../../../../../../platform/configuration/test/common/testConfigurationService.js';
-import { ChatThinkingContentPart, maybePickFunWorkingMessage } from '../../../../browser/widget/chatContentParts/chatThinkingContentPart.js';
+import { ChatThinkingContentPart, formatThinkingToolRecap, maybePickFunWorkingMessage } from '../../../../browser/widget/chatContentParts/chatThinkingContentPart.js';
 import { IChatMarkdownContent, IChatThinkingPart, IChatToolInvocation, IChatToolInvocationSerialized } from '../../../../common/chatService/chatService.js';
 import { IChatContentPartRenderContext, InlineTextModelCollection } from '../../../../browser/widget/chatContentParts/chatContentParts.js';
 import { IChatRendererContent, IChatResponseViewModel } from '../../../../common/model/chatViewModel.js';
@@ -30,6 +30,21 @@ import { ToolDataSource } from '../../../../common/tools/languageModelToolsServi
 import { URI } from '../../../../../../../base/common/uri.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../../../../platform/storage/common/storage.js';
 import { chatSessionResourceToId } from '../../../../common/model/chatUri.js';
+
+suite('formatThinkingToolRecap', () => {
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	test('counts glob, search and cmd like Cursor', () => {
+		assert.strictEqual(
+			formatThinkingToolRecap(['glob', 'glob', 'grep', 'codebase_search', 'grep', 'bash']),
+			'2 globs, 3 searches, 1 cmd',
+		);
+	});
+
+	test('returns undefined when there are no tools', () => {
+		assert.strictEqual(formatThinkingToolRecap([]), undefined);
+	});
+});
 
 suite('ChatThinkingContentPart', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();

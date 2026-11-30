@@ -22,7 +22,7 @@ pub const CORE_SYSTEM_PROMPT: &str = r#"You are Drox, a coding agent in VS Code.
 
 - Prefer action over narration: once the next step is clear, call the tool. Do not announce a tool unless this message calls it. Do not ask permission for work the user already asked for.
 - Outside tool calls, stay under four lines unless the user asked for detail. No preamble, and no recap after an edit.
-- Concise GitHub-flavored Markdown, workspace-relative paths. Match the user's language when they write in one.
+- Concise GitHub-flavored Markdown, workspace-relative paths. Match the user's language when they write in one. For architecture, flow, or sequence diagrams, use a ```mermaid fence (the chat renders it). ASCII is fine for a file tree.
 
 # Working in codebases
 
@@ -190,6 +190,7 @@ mod tests {
 		assert!(CORE_SYSTEM_PROMPT.contains("call no tool"));
 		assert!(CORE_SYSTEM_PROMPT.contains("Independent calls"));
 		assert!(CORE_SYSTEM_PROMPT.contains("ask_user_question"));
+		assert!(CORE_SYSTEM_PROMPT.contains("```mermaid"));
 		assert!(!CORE_SYSTEM_PROMPT.contains("optionIds"));
 		assert!(!CORE_SYSTEM_PROMPT.contains("lifetime"));
 		assert!(!CORE_SYSTEM_PROMPT.contains("find your place during the run"));

@@ -397,7 +397,15 @@ export class PasteTextProvider implements DocumentPasteEditProvider {
 			return;
 		}
 
-		const edit = createCustomPasteEdit(model, [copiedContext], Mimes.text, this.kind, localize('pastedCodeAttachment', 'Pasted Code Attachment'), this.chatWidgetService);
+		const sel = ranges[0];
+		const chip = copiedContext.name;
+		const insertAt: IRange = {
+			startLineNumber: sel.startLineNumber,
+			startColumn: sel.startColumn,
+			endLineNumber: sel.startLineNumber,
+			endColumn: sel.startColumn + chip.length,
+		};
+		const edit = createCustomPasteEdit(model, [copiedContext], Mimes.text, this.kind, localize('pastedCodeAttachment', 'Pasted Code Attachment'), this.chatWidgetService, insertAt);
 		edit.yieldTo = [{ kind: HierarchicalKind.Empty.append('text', 'plain') }];
 		return createEditSession(edit);
 	}
@@ -430,12 +438,14 @@ function getCopiedContext(code: string, file: URI, language: string, range: IRan
 	};
 }
 
-function createCustomPasteEdit(model: ITextModel, context: IChatRequestVariableEntry[], handledMimeType: string, kind: HierarchicalKind, title: string, chatWidgetService: IChatWidgetService): DocumentPasteEdit {
+function createCustomPasteEdit(model: ITextModel, context: IChatRequestVariableEntry[], handledMimeType: string, kind: HierarchicalKind, title: string, chatWidgetService: IChatWidgetService, insertAt?: IRange): DocumentPasteEdit {
 
 	const label = context.length === 1
 		? context[0].name
 		: localize('pastedAttachment.multiple', '{0} and {1} more', context[0].name, context.length - 1);
 	const announceImageAttachment = context.length === 1 && isImageVariableEntry(context[0]);
+	const inline = !!insertAt && !announceImageAttachment;
+	const chipLabel = context[0]?.name ?? '';
 
 	const customEdit = {
 		resource: model.uri,
@@ -453,6 +463,15 @@ function createCustomPasteEdit(model: ITextModel, context: IChatRequestVariableE
 				throw new Error('No widget found for redo');
 			}
 			widget.attachmentModel.addContext(...context);
+			if (inline && insertAt && context[0]) {
+				widget.getContrib<ChatDynamicVariableModel>(ChatDynamicVariableModel.ID)?.addReference({
+					id: context[0].id,
+					range: insertAt,
+					data: context[0],
+					fullName: chipLabel,
+					icon: context[0].icon,
+				});
+			}
 			if (announceImageAttachment) {
 				alert(localize('chat.pastedImageAttached', 'Attached image'));
 			}
@@ -464,7 +483,7 @@ function createCustomPasteEdit(model: ITextModel, context: IChatRequestVariableE
 	};
 
 	return {
-		insertText: '',
+		insertText: inline ? `${chipLabel} ` : '',
 		title,
 		kind,
 		handledMimeType,

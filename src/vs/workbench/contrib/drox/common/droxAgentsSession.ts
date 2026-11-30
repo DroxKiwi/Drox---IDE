@@ -7,7 +7,7 @@
 
 import { encodeBase64, VSBuffer, decodeBase64 } from '../../../../base/common/buffer.js';
 import { Codicon } from '../../../../base/common/codicons.js';
-import { Schemas } from '../../../../base/common/network.js';
+import { FileAccess, Schemas } from '../../../../base/common/network.js';
 import { URI } from '../../../../base/common/uri.js';
 import { localize } from '../../../../nls.js';
 import { ISessionType } from '../../../../sessions/services/sessions/common/session.js';
@@ -30,6 +30,9 @@ export function shouldMountDroxComposerChrome(sessionType: string | undefined): 
 export const DROX_SESSIONS_PROVIDER_ID = 'drox';
 
 export const DROX_AGENT_ID = 'drox';
+
+/** Logo produit (même fichier que la barre de titre). Avatar du fil IDE et Agents. */
+export const DROX_PRODUCT_ICON_URI = FileAccess.asFileUri('vs/workbench/browser/media/kdds-code-icon.png');
 
 export const DroxSessionType: ISessionType = {
 	id: DROX_CHAT_SESSION_TYPE,

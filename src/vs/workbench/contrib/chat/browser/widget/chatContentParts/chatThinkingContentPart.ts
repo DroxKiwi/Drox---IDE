@@ -132,6 +132,93 @@ export function getToolInvocationIcon(toolId: string, registeredIcon?: ThemeIcon
 	return Codicon.tools;
 }
 
+const THINKING_RECAP_ORDER = ['glob', 'search', 'read', 'cmd', 'edit', 'web', 'explore', 'tool'] as const;
+
+type ThinkingRecapKind = (typeof THINKING_RECAP_ORDER)[number];
+
+function thinkingRecapKind(toolId: string): ThinkingRecapKind {
+	const id = toolId.toLowerCase();
+	if (id.includes('glob')) {
+		return 'glob';
+	}
+	if (id.includes('grep') || id.includes('search') || id.includes('codebase') || id.includes('lsp')) {
+		return 'search';
+	}
+	if (id.includes('file_read') || id.includes('read_file') || id.includes('get_file') || (id.includes('read') && !id.includes('already'))) {
+		return 'read';
+	}
+	if (id.includes('bash') || id.includes('terminal') || id.includes('shell') || id.includes('cmd')) {
+		return 'cmd';
+	}
+	if (isEditToolId(toolId) || id.includes('file_write') || id.includes('notebook') || id.includes('delete_path') || id.includes('copy_path')) {
+		return 'edit';
+	}
+	if (id.includes('web_') || id.includes('fetch') || id.includes('webfetch')) {
+		return 'web';
+	}
+	if (id.includes('task') || id.includes('explore')) {
+		return 'explore';
+	}
+	return 'tool';
+}
+
+function thinkingRecapUnit(kind: ThinkingRecapKind, count: number): string {
+	switch (kind) {
+		case 'glob':
+			return count === 1
+				? localize('chat.thinking.recap.glob', '1 glob')
+				: localize('chat.thinking.recap.globs', '{0} globs', count);
+		case 'search':
+			return count === 1
+				? localize('chat.thinking.recap.search', '1 search')
+				: localize('chat.thinking.recap.searches', '{0} searches', count);
+		case 'read':
+			return count === 1
+				? localize('chat.thinking.recap.read', '1 read')
+				: localize('chat.thinking.recap.reads', '{0} reads', count);
+		case 'cmd':
+			return count === 1
+				? localize('chat.thinking.recap.cmd', '1 cmd')
+				: localize('chat.thinking.recap.cmds', '{0} cmds', count);
+		case 'edit':
+			return count === 1
+				? localize('chat.thinking.recap.edit', '1 edit')
+				: localize('chat.thinking.recap.edits', '{0} edits', count);
+		case 'web':
+			return count === 1
+				? localize('chat.thinking.recap.web', '1 web')
+				: localize('chat.thinking.recap.webs', '{0} web', count);
+		case 'explore':
+			return count === 1
+				? localize('chat.thinking.recap.explore', '1 explore')
+				: localize('chat.thinking.recap.explores', '{0} explores', count);
+		case 'tool':
+			return count === 1
+				? localize('chat.thinking.recap.tool', '1 tool')
+				: localize('chat.thinking.recap.tools', '{0} tools', count);
+	}
+}
+
+/** Mini recap of tools at the end of thinking, e.g. "2 globs, 3 searches, 1 cmd". */
+export function formatThinkingToolRecap(toolIds: readonly string[]): string | undefined {
+	const counts = new Map<ThinkingRecapKind, number>();
+	for (const id of toolIds) {
+		if (!id) {
+			continue;
+		}
+		const kind = thinkingRecapKind(id);
+		counts.set(kind, (counts.get(kind) ?? 0) + 1);
+	}
+	const parts: string[] = [];
+	for (const kind of THINKING_RECAP_ORDER) {
+		const n = counts.get(kind);
+		if (n) {
+			parts.push(thinkingRecapUnit(kind, n));
+		}
+	}
+	return parts.length ? parts.join(', ') : undefined;
+}
+
 export function createThinkingIcon(icon: ThemeIcon): HTMLElement {
 	const iconElement = $('span.chat-thinking-icon');
 	iconElement.classList.add(...ThemeIcon.asClassNameArray(icon));
@@ -1190,6 +1277,11 @@ export class ChatThinkingContentPart extends ChatCollapsibleContentPart implemen
 			return;
 		}
 
+		if (this.toolInvocationCount > 0) {
+			this.setFallbackTitle();
+			return;
+		}
+
 		const generateTitles = this.configurationService.getValue<boolean>(ChatConfiguration.ThinkingGenerateTitles) ?? true;
 		if (!generateTitles) {
 			this.setFallbackTitle();
@@ -1493,13 +1585,15 @@ ${this.hookCount > 0 ? `EXAMPLES WITH BLOCKED CONTENT (from hooks):
 	}
 
 	private setFallbackTitle(): void {
-		const finalLabel = this.appendedItemCount > 0
-			? this.appendedItemCount === 1
-				? localize('chat.thinking.finished.withStepsSingular', 'Finished with 1 step')
-				: localize('chat.thinking.finished.withStepsPlural', 'Finished with {0} steps', this.appendedItemCount)
-			: usesReplaceThinkingPhrases(this.configurationService)
-				? localize('chat.thinking.finished.generic', 'Finished')
-				: localize('chat.thinking.finished', 'Finished Working');
+		const recap = formatThinkingToolRecap(this.toolInvocations.map(t => t.toolId));
+		const finalLabel = recap
+			?? (this.appendedItemCount > 0
+				? this.appendedItemCount === 1
+					? localize('chat.thinking.finished.withStepsSingular', 'Finished with 1 step')
+					: localize('chat.thinking.finished.withStepsPlural', 'Finished with {0} steps', this.appendedItemCount)
+				: usesReplaceThinkingPhrases(this.configurationService)
+					? localize('chat.thinking.finished.generic', 'Finished')
+					: localize('chat.thinking.finished', 'Finished Working'));
 
 		this.currentTitle = finalLabel;
 		// With lazy rendering, wrapper may not be created yet if content hasn't been expanded

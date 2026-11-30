@@ -39,6 +39,22 @@ suite('Drox — droxAgentsChatSink', () => {
 		}
 	});
 
+	test('text_delta keeps newlines and spaces so markdown headings stay on their own line', () => {
+		const parts: IChatProgress[] = [];
+		const sink = createDroxAgentsChatSink(p => parts.push(...p));
+
+		sink.handleAgentEvent(agentEvent('phase_enter', { phase: 'answering' }));
+		sink.handleAgentEvent(agentEvent('text_delta', { text: 'code.' }));
+		sink.handleAgentEvent(agentEvent('text_delta', { text: '\n' }));
+		sink.handleAgentEvent(agentEvent('text_delta', { text: '\n' }));
+		sink.handleAgentEvent(agentEvent('text_delta', { text: '## ' }));
+		sink.handleAgentEvent(agentEvent('text_delta', { text: 'Titre' }));
+		sink.handleAgentEvent(agentEvent('text_delta', { text: ' ' }));
+		sink.handleAgentEvent(agentEvent('text_delta', { text: 'Nextjs' }));
+
+		assert.strictEqual(sink.assistantText, 'code.\n\n## Titre Nextjs');
+	});
+
 	test('text_delta streams incremental markdown during answering', () => {
 		const parts: IChatProgress[] = [];
 		const sink = createDroxAgentsChatSink(p => parts.push(...p));

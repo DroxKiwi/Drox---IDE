@@ -195,6 +195,36 @@ fn phase_line_buffer_handles_fragmented_marker() {
 }
 
 #[test]
+fn phase_line_buffer_emits_incomplete_prose_immediately() {
+    let mut buf = PhaseLineBuffer::new();
+    let mut text = String::new();
+    let mut phases: Vec<Phase> = Vec::new();
+    buf.push_chunk("Hel", |l| text.push_str(&l), |p| phases.push(p));
+    buf.push_chunk("lo ", |l| text.push_str(&l), |p| phases.push(p));
+    buf.push_chunk("monde", |l| text.push_str(&l), |p| phases.push(p));
+    assert!(phases.is_empty());
+    assert_eq!(text, "Hello monde");
+    buf.push_chunk(" !\nSuite", |l| text.push_str(&l), |p| phases.push(p));
+    buf.finish(|l| text.push_str(&l), |p| phases.push(p));
+    assert_eq!(text, "Hello monde !\nSuite");
+}
+
+#[test]
+fn phase_line_buffer_holds_incomplete_marker_prefix() {
+    let mut buf = PhaseLineBuffer::new();
+    let mut text = String::new();
+    let mut phases: Vec<Phase> = Vec::new();
+    buf.push_chunk("[ph", |l| text.push_str(&l), |p| phases.push(p));
+    assert!(text.is_empty());
+    buf.push_chunk("ase: ans", |l| text.push_str(&l), |p| phases.push(p));
+    assert!(text.is_empty());
+    buf.push_chunk("wering]\nOK", |l| text.push_str(&l), |p| phases.push(p));
+    buf.finish(|l| text.push_str(&l), |p| phases.push(p));
+    assert_eq!(phases, vec![Phase::Answering]);
+    assert_eq!(text, "OK");
+}
+
+#[test]
 fn phase_line_buffer_finish_treats_trailing_marker() {
     let mut buf = PhaseLineBuffer::new();
     let mut text = String::new();

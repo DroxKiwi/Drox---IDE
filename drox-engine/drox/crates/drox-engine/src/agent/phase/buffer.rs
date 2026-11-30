@@ -4,14 +4,12 @@ use crate::event::Phase;
 
 use super::markers::{legacy_removed_phase_marker_line, parse_phase_marker};
 
-/// Buffer line-based pour extraire les marqueurs `[phase: ...]` d'un stream
-/// texte arbitrairement fragmenté.
+/// Buffer pour extraire les marqueurs `[phase: ...]` d'un stream texte
+/// fragmenté, sans attendre la fin de ligne pour la prose.
 ///
-/// Pourquoi line-based ? Les marqueurs occupent une ligne entière. En
-/// bufferisant jusqu'au `\n`, on parse une fois la ligne complète et on
-/// décide : marqueur connu (consommé silencieusement, déclenche `PhaseEnter`),
-/// marqueur historique retiré (`reasoning` / `next-move`, ignoré), ou texte
-/// ordinaire (`TextDelta`). La latence ajoutée est d'au plus une ligne.
+/// Les marqueurs occupent une ligne entière. On ne retient le reliquat
+/// que s'il peut encore devenir `[phase: …]` ; le reste est émis tout de
+/// suite (même fluidité que le thinking natif).
 pub(crate) struct PhaseLineBuffer {
     pending: String,
 }
@@ -23,8 +21,8 @@ impl PhaseLineBuffer {
         }
     }
 
-    /// Consomme un fragment et appelle les callbacks pour chaque ligne
-    /// terminée par `\n`. Le reliquat (ligne incomplète) est conservé.
+    /// Consomme un fragment : lignes closes, puis reliquat s'il n'est pas
+    /// un préfixe de marqueur de phase.
     pub(crate) fn push_chunk<TextSink, PhaseSink>(
         &mut self,
         delta: &str,
@@ -49,6 +47,9 @@ impl PhaseLineBuffer {
                 on_text(line);
             }
         }
+        if !self.pending.is_empty() && !looks_like_incomplete_phase_marker(&self.pending) {
+            on_text(std::mem::take(&mut self.pending));
+        }
     }
 
     /// À appeler en fin de stream : flush le reliquat. Si c'est exactement
@@ -70,5 +71,30 @@ impl PhaseLineBuffer {
             on_text(self.pending);
         }
     }
+}
+
+/// `true` si `line` (sans `\n`) peut encore se terminer en marqueur `[phase: …]`.
+fn looks_like_incomplete_phase_marker(line: &str) -> bool {
+    let trimmed = line.trim_start();
+    if trimmed.is_empty() {
+        return false;
+    }
+    if parse_phase_marker(trimmed).is_some() || legacy_removed_phase_marker_line(trimmed) {
+        return true;
+    }
+    if !trimmed.starts_with('[') {
+        return false;
+    }
+    let inner = trimmed[1..].trim_start().to_ascii_lowercase();
+    if inner.is_empty() {
+        return true;
+    }
+    if "phase".starts_with(&inner) {
+        return true;
+    }
+    if let Some(after) = inner.strip_prefix("phase") {
+        return after.trim_start().is_empty() || after.trim_start().starts_with(':');
+    }
+    false
 }
 

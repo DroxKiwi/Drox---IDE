@@ -293,16 +293,15 @@ suite('ChatMarkdownContentPart', () => {
 		assert.strictEqual(part.domNode.querySelector('.interactive-result-code-block'), null);
 	});
 
-	test('shows pending chat output renderer for incomplete code block', () => {
+	test('hides incomplete mermaid until the fence closes', () => {
 		const ctx = createRenderContext(false);
 		const part = createMarkdownPart('```mermaid\ngraph TD', ctx);
 
 		assert.strictEqual(renderedCodeBlockOutputs.length, 0);
 		assert.strictEqual(renderedCodeBlocks.length, 0);
-		assert.strictEqual(part.codeblocks.length, 1);
-		assert.strictEqual(part.codeblocks[0].languageId, 'mermaid');
-		assert.ok(part.domNode.querySelector('.chat-output-code-block'));
-		assert.ok(part.domNode.textContent?.includes('Rendering code block'));
+		assert.strictEqual(part.codeblocks.length, 0);
+		assert.strictEqual(part.domNode.querySelector('.chat-output-code-block'), null);
+		assert.ok(!part.domNode.textContent?.includes('Rendering code block'));
 	});
 
 	test('renders multiple code blocks with correct indices', () => {

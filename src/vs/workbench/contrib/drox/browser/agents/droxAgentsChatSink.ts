@@ -63,7 +63,9 @@ export function stripDroxAgentsProtocolMarkers(text: string): string {
 
 export function sanitizeDroxAgentsChatDeltaChunk(text: string): string {
 	const stripped = stripDroxAgentsProtocolMarkers(text);
-	return stripped.trim().length > 0 ? stripped : '';
+	// Keep whitespace-only deltas (`\n`, ` `). Token streaming splits them
+	// from the words; dropping them glues `##` headings into the previous line.
+	return stripped.length > 0 ? stripped : '';
 }
 
 /** Corps réponse après le dernier `[phase: answering]` — aligné webview `extractAnsweringOnlyText`. */

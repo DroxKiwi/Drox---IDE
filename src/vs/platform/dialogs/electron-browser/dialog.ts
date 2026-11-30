@@ -11,34 +11,39 @@ import { IProductService } from '../../product/common/productService.js';
 import { process } from '../../../base/parts/sandbox/electron-browser/globals.js';
 
 export function createNativeAboutDialogDetails(productService: IProductService, osProps: IOSProperties): { title: string; details: string; detailsToCopy: string } {
-	let version = productService.version;
-	if (productService.target) {
-		version = `${version} (${productService.target} setup)`;
-	} else if (productService.darwinUniversalAssetId) {
-		version = `${version} (Universal)`;
-	}
+	const droxVersion = productService.droxVersion ?? productService.version;
+	const dateLine = productService.date
+		? `${productService.date} (${fromNow(new Date(productService.date), true)})`
+		: 'Unknown';
+	const dateLineCopy = productService.date ?? 'Unknown';
+	const osLine = `${osProps.type} ${osProps.arch} ${osProps.release}${isLinuxSnap ? ' snap' : ''}`;
+	const commit = productService.commit || 'Unknown';
 
-	const getDetails = (useAgo: boolean): string => {
-		return localize({ key: 'aboutDetail', comment: ['Electron, Chromium, Node.js and V8 are product names that need no translation'] },
-			"Version: {0}\nCommit: {1}\nDate: {2}\nElectron: {3}\nElectronBuildId: {4}\nChromium: {5}\nNode.js: {6}\nV8: {7}\nOS: {8}",
-			version,
-			productService.commit || 'Unknown',
-			productService.date ? `${productService.date}${useAgo ? ' (' + fromNow(new Date(productService.date), true) + ')' : ''}` : 'Unknown',
-			process.versions['electron'],
-			process.versions['microsoft-build'],
-			process.versions['chrome'],
-			process.versions['node'],
-			process.versions['v8'],
-			`${osProps.type} ${osProps.arch} ${osProps.release}${isLinuxSnap ? ' snap' : ''}`
-		);
-	};
+	const details = localize('aboutDroxDetail',
+		"Version: {0}\nCommit: {1}\nDate: {2}\nOS: {3}",
+		droxVersion,
+		commit,
+		dateLine,
+		osLine
+	);
 
-	const details = getDetails(true);
-	const detailsToCopy = getDetails(false);
+	const detailsToCopy = localize('aboutDroxDetailCopy',
+		"Version: {0}\nCommit: {1}\nDate: {2}\nOS: {3}\nVS Code: {4}\nElectron: {5}\nElectronBuildId: {6}\nChromium: {7}\nNode.js: {8}\nV8: {9}",
+		droxVersion,
+		commit,
+		dateLineCopy,
+		osLine,
+		productService.version || 'Unknown',
+		process.versions['electron'],
+		process.versions['microsoft-build'],
+		process.versions['chrome'],
+		process.versions['node'],
+		process.versions['v8']
+	);
 
 	return {
 		title: productService.nameLong,
-		details: details,
-		detailsToCopy: detailsToCopy
+		details,
+		detailsToCopy
 	};
 }

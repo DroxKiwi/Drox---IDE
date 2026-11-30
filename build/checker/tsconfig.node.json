@@ -24,6 +24,7 @@
 	"exclude": [
 		"../../src/**/test/**",
 		"../../src/**/fixtures/**",
-		"../../src/typings/editContext.d.ts"
+		"../../src/typings/editContext.d.ts",
+		"../../src/vs/workbench/contrib/drox/archive/**"
 	]
 }

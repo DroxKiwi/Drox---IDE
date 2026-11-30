@@ -25,6 +25,7 @@
 	],
 	"exclude": [
 		"../../src/**/test/**",
-		"../../src/**/fixtures/**"
+		"../../src/**/fixtures/**",
+		"../../src/vs/workbench/contrib/drox/archive/**"
 	]
 }

@@ -7,6 +7,7 @@ import { coalesce } from '../../../../../base/common/arrays.js';
 import { IMarkdownString, MarkdownString } from '../../../../../base/common/htmlContent.js';
 import { Disposable, dispose, isDisposable, MutableDisposable } from '../../../../../base/common/lifecycle.js';
 import { URI } from '../../../../../base/common/uri.js';
+import { Position } from '../../../../../editor/common/core/position.js';
 import { IRange, Range } from '../../../../../editor/common/core/range.js';
 import { IDecorationOptions } from '../../../../../editor/common/editorCommon.js';
 import { Command, isLocation } from '../../../../../editor/common/languages.js';
@@ -14,11 +15,47 @@ import { Action2, registerAction2 } from '../../../../../platform/actions/common
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { ServicesAccessor } from '../../../../../platform/instantiation/common/instantiation.js';
 import { ILabelService } from '../../../../../platform/label/common/label.js';
+import { IChatRequestVariableEntry } from '../../common/attachments/chatVariableEntries.js';
 import { IChatRequestVariableValue, IDynamicVariable } from '../../common/attachments/chatVariables.js';
 import { IChatWidget } from '../chat.js';
 import { IChatWidgetContrib } from '../widget/chatWidget.js';
 
 export const dynamicVariableDecorationType = 'chat-dynamic-variable';
+
+/** Insert a paste/code chip at the caret and keep the payload on the attachment model. */
+export function insertInlineAttachmentChip(widget: IChatWidget, entry: IChatRequestVariableEntry): void {
+	const editor = widget.inputEditor;
+	const selection = editor.getSelection();
+	if (!selection) {
+		widget.attachmentModel.addContext(entry);
+		return;
+	}
+
+	const label = entry.name;
+	const text = `${label} `;
+	const start = selection.getStartPosition();
+	editor.executeEdits('chat-inline-paste', [{
+		range: selection,
+		text,
+		forceMoveMarkers: true,
+	}]);
+	const range: IRange = {
+		startLineNumber: start.lineNumber,
+		startColumn: start.column,
+		endLineNumber: start.lineNumber,
+		endColumn: start.column + label.length,
+	};
+	widget.attachmentModel.addContext(entry);
+	widget.getContrib<ChatDynamicVariableModel>(ChatDynamicVariableModel.ID)?.addReference({
+		id: entry.id,
+		range,
+		data: entry,
+		fullName: label,
+		icon: entry.icon,
+	});
+	editor.setPosition(new Position(start.lineNumber, start.column + text.length));
+	editor.focus();
+}
 
 
 
@@ -105,6 +142,10 @@ export class ChatDynamicVariableModel extends Disposable implements IChatWidgetC
 
 			// cleanup disposable variables
 			dispose(removed.filter(isDisposable));
+
+			if (removed.length > 0) {
+				this.widget.attachmentModel.delete(...removed.map(r => r.id));
+			}
 
 			if (didChange || removed.length > 0) {
 				this.widget.refreshParsedInput();

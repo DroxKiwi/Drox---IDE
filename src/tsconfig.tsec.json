@@ -12,6 +12,7 @@
 	},
 	"exclude": [
 		"./vs/workbench/contrib/webview/browser/pre/service-worker.js",
+		"vs/workbench/contrib/drox/archive/**",
 		"*/test/*",
 		"**/*.test.ts"
 	]

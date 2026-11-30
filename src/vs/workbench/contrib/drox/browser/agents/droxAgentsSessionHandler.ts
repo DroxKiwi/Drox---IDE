@@ -8,7 +8,6 @@
 import { raceTimeout } from '../../../../../base/common/async.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
 import { CancellationError, isCancellationError } from '../../../../../base/common/errors.js';
-import { Codicon } from '../../../../../base/common/codicons.js';
 import { Emitter } from '../../../../../base/common/event.js';
 import { Disposable, DisposableStore } from '../../../../../base/common/lifecycle.js';
 import { join } from '../../../../../base/common/path.js';
@@ -38,7 +37,7 @@ import {
 } from '../../common/droxAgentRunBridge.js';
 import { formatDroxAgentsLoopAbortMessage } from '../../common/droxLoopAbort.js';
 import { markDroxPlanArchivedForNextRun } from '../../common/droxPlanArchiveNote.js';
-import { DROX_AGENT_ID, DroxChatSessionUri } from '../../common/droxAgentsSession.js';
+import { DROX_AGENT_ID, DROX_PRODUCT_ICON_URI, DroxChatSessionUri } from '../../common/droxAgentsSession.js';
 import { registerDroxAgentsWindowRun, unregisterDroxAgentsWindowRun } from '../../common/droxAgentsActiveRuns.js';
 import { IDroxChatSessionService } from '../../common/droxChatSessionService.js';
 import { IDroxClientToolsService } from '../../common/droxClientToolsService.js';
@@ -248,7 +247,7 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 			isDefault: true,
 			isDynamic: true,
 			isCore: true,
-			metadata: { themeIcon: Codicon.sparkle },
+			metadata: { icon: DROX_PRODUCT_ICON_URI, iconDark: DROX_PRODUCT_ICON_URI },
 			slashCommands: [],
 			locations: [ChatAgentLocation.Chat],
 			modes: [ChatModeKind.Agent],

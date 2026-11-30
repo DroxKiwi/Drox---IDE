@@ -62,7 +62,6 @@ import { EditorPool } from './chatContentCodePools.js';
 import { IChatContentPart, IChatContentPartRenderContext } from './chatContentParts.js';
 import { ChatEditPillElement } from './chatEditPillElement.js';
 import { ChatExtensionsContentPart } from './chatExtensionsContentPart.js';
-import { ChatProgressSubPart } from './chatProgressContentPart.js';
 import { IncrementalDOMMorpher } from './chatIncrementalRendering/chatIncrementalRendering.js';
 import { IChatOutputPartStateCache, IOutputPartState } from './chatOutputPartStateCache.js';
 import './media/chatMarkdownPart.css';
@@ -239,6 +238,11 @@ export class ChatMarkdownContentPart extends Disposable implements IChatContentP
 						const hideEmptyCodeblock = $('div');
 						hideEmptyCodeblock.style.display = 'none';
 						return hideEmptyCodeblock;
+					}
+					if (hasChatOutputRenderer && !isCodeBlockComplete) {
+						const hidePendingOutput = $('div');
+						hidePendingOutput.style.display = 'none';
+						return hidePendingOutput;
 					}
 					if (languageId === 'diff' && raw && this.rendererOptions.allowInlineDiffs) {
 						const match = raw.match(/^```diff:(\w+)/);
@@ -717,7 +721,6 @@ class ChatOutputCodeBlockPart extends Disposable {
 
 		const parent = $('.webview-output');
 		parent.style.maxHeight = '80vh';
-		parent.style.minHeight = '38px';
 		this.element.appendChild(parent);
 
 		const stateCacheKey = `codeBlock/${context.element.sessionResource.toString()}/${context.element.id}/${codeBlockIndex}/${identifier.toLowerCase()}`;
@@ -725,14 +728,10 @@ class ChatOutputCodeBlockPart extends Disposable {
 		this.stateCache.set(stateCacheKey, partState);
 		if (partState.height) {
 			parent.style.height = `${partState.height}px`;
+			this.onDidChangeHeight();
 		}
 
-		const progressMessage = $('span');
-		progressMessage.textContent = localize('chat.codeBlockOutputRendering', "Rendering code block...");
-		const progressPart = this._register(this.instantiationService.createInstance(ChatProgressSubPart, progressMessage, ThemeIcon.modify(Codicon.loading, 'spin'), undefined));
-		parent.appendChild(progressPart.domNode);
 		if (!isComplete) {
-			this.onDidChangeHeight();
 			return;
 		}
 
@@ -747,8 +746,6 @@ class ChatOutputCodeBlockPart extends Disposable {
 			}
 
 			this._renderedOutputPart.value = renderedItem;
-			progressPart.domNode.remove();
-			parent.style.minHeight = '';
 			this.onDidChangeHeight();
 
 			this._register(renderedItem.webview.onDidUpdateState(e => {
@@ -770,8 +767,7 @@ class ChatOutputCodeBlockPart extends Disposable {
 			}
 
 			console.error('Error rendering chat code block:', error);
-			progressPart.domNode.replaceWith(this.renderError(error));
-			parent.style.minHeight = '';
+			parent.replaceChildren(this.renderError(error));
 			this.onDidChangeHeight();
 		});
 	}

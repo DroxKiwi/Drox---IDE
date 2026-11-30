@@ -13,5 +13,6 @@
 	"exclude": [
 		"../../src/**/test/**",
 		"../../src/**/fixtures/**",
+		"../../src/vs/workbench/contrib/drox/archive/**"
 	]
 }

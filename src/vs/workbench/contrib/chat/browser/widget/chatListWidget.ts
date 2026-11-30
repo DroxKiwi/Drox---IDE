@@ -871,6 +871,7 @@ export class ChatListWidget extends Disposable {
 		const contentHeight = this._bodyDimension.height;
 		if (this._renderStyle === 'compact' || this._renderStyle === 'minimal') {
 			this._container.style.removeProperty('--chat-current-response-min-height');
+			this._tree.updateOptions({ paddingBottom: 0 });
 		} else {
 			const secondToLastItem = this._viewModel?.getItems().at(-2);
 			const maxRequestShownHeight = 200;
@@ -880,6 +881,8 @@ export class ChatListWidget extends Disposable {
 				maxRequestShownHeight);
 			const lastItemMinHeight = Math.max(contentHeight - (secondToLastItemHeight + 10), 0);
 			this._container.style.setProperty('--chat-current-response-min-height', lastItemMinHeight + 'px');
+			// Extra room under the last message so it can rise ~halfway up the list.
+			this._tree.updateOptions({ paddingBottom: Math.floor(contentHeight / 2) });
 			if (lastItemMinHeight !== this._previousLastItemMinHeight) {
 				this._previousLastItemMinHeight = lastItemMinHeight;
 				const lastItem = this._viewModel?.getItems().at(-1);
