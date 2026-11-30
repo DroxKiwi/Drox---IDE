@@ -707,7 +707,6 @@ class ChatOutputCodeBlockPart extends Disposable {
 		private readonly context: IChatContentPartRenderContext,
 		private readonly isComplete: boolean,
 		private readonly onDidChangeHeight: () => void,
-		@IInstantiationService private readonly instantiationService: IInstantiationService,
 		@IChatOutputRendererService private readonly chatOutputRendererService: IChatOutputRendererService,
 		@IChatOutputPartStateCache private readonly stateCache: IChatOutputPartStateCache,
 	) {
