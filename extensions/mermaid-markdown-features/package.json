@@ -259,7 +259,7 @@
     "@iconify-json/mdi": "^1.2.0",
     "@mermaid-js/layout-tidy-tree": "^1.0.1",
     "@mermaid-js/mermaid-zenuml": "^1.0.1",
-    "dompurify": "^3.4.10",
+    "dompurify": "^3.5.1",
     "mermaid": "^12.2.0"
   },
   "overrides": {
