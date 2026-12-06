@@ -37,6 +37,7 @@ export function buildDroxComposerPanelsMarkup(): string {
 	const rolePanelReasoningEffortHigh = localize('droxChatRolePanelReasoningEffortHigh', 'High');
 	const rolePanelReasoningEffortXHigh = localize('droxChatRolePanelReasoningEffortXHigh', 'Extra high');
 	const rolePanelReloadLabel = localize('droxChatRolePanelReload', 'Reload models');
+	const rolePanelAddModelLabel = localize('droxChatRolePanelAddModel', 'Add a model…');
 	const rolePanelResetLabel = localize('droxChatRolePanelReset', 'Reset');
 	const rolePanelApplyLabel = localize('droxChatRolePanelClose', 'Close');
 	const rolePanelMuteOnTitle = localize('droxChatRolePanelMuteOn', 'Hidden from backend — click to send this parameter');
@@ -54,6 +55,7 @@ export function buildDroxComposerPanelsMarkup(): string {
 	const generalSettingsSectionConnection = localize('droxChatGeneralSettingsSectionConnection', 'Connection');
 	const generalSettingsSavedConnections = localize('droxChatGeneralSettingsSavedConnections', 'Saved connections');
 	const generalSettingsConnectIa = localize('droxChatGeneralSettingsConnectIa', 'Connect your AI');
+	const generalSettingsAddModel = localize('droxChatGeneralSettingsAddModel', 'Add a model…');
 	const generalSettingsConnectionNotConfigured = localize('droxChatGeneralSettingsConnectionNotConfigured', 'Not configured');
 	const generalSettingsSectionBehavior = localize('droxChatGeneralSettingsSectionBehavior', 'Behavior');
 	const generalSettingsExploreMaxIterations = localize('droxChatGeneralSettingsExploreMaxIterations', 'Explore max iterations');
@@ -140,6 +142,7 @@ export function buildDroxComposerPanelsMarkup(): string {
 			<div class="role-model-panel-actions">
 				<button type="button" id="role-model-panel-reset" class="role-model-panel-btn">${rolePanelResetLabel}</button>
 				<button type="button" id="role-model-panel-reload" class="role-model-panel-btn">${rolePanelReloadLabel}</button>
+				<button type="button" id="role-model-panel-add-model" class="role-model-panel-btn">${rolePanelAddModelLabel}</button>
 			</div>
 		</div>
 		<div id="general-settings-panel" class="general-settings-panel" hidden role="dialog" aria-modal="false">
@@ -151,6 +154,7 @@ export function buildDroxComposerPanelsMarkup(): string {
 			<div class="general-settings-connection">
 				<p id="general-settings-connection-summary" class="general-settings-connection-summary">${generalSettingsConnectionNotConfigured}</p>
 				<button type="button" id="general-settings-connect-ia" class="general-settings-panel-btn general-settings-connect-btn">${generalSettingsConnectIa}</button>
+				<button type="button" id="general-settings-add-model" class="general-settings-panel-btn">${generalSettingsAddModel}</button>
 			</div>
 			<p id="general-settings-saved-label" class="general-settings-section-label general-settings-saved-label" hidden>
 				<svg class="general-settings-saved-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.5 2.5h9v11l-4.5-2.4L3.5 13.5z"/></svg>

@@ -354,6 +354,9 @@ export async function routeDroxChatWebviewMessage(
 		case 'openSettings':
 			await deps.commandService.executeCommand(DroxCommands.OpenSettings);
 			break;
+		case 'openHfHub':
+			await deps.commandService.executeCommand(DroxCommands.OpenHfHub);
+			break;
 		case 'openToolsPanel':
 			await deps.commandService.executeCommand('drox.openToolsSurface');
 			break;

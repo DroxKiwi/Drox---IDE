@@ -89,6 +89,11 @@
 		if (D.dom.roleModelPanelReloadEl) {
 			D.dom.roleModelPanelReloadEl.addEventListener('click', () => fn.refreshLlmModels());
 		}
+		if (D.dom.roleModelPanelAddModelEl) {
+			D.dom.roleModelPanelAddModelEl.addEventListener('click', () => {
+				D.vscode.postMessage({ type: 'openHfHub' });
+			});
+		}
 		if (D.dom.roleModelPanelResetEl) {
 			D.dom.roleModelPanelResetEl.addEventListener('click', () => fn.resetRoleModelSamplingDefaults?.());
 		}

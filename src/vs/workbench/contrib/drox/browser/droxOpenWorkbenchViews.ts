@@ -14,6 +14,20 @@ export interface IDroxOpenWorkbenchViewsDeps {
 	readonly environmentService?: IWorkbenchEnvironmentService;
 }
 
+/** Opens the Hugging Face GGUF catalog — IDE sidebar · Agents auxiliary bar. */
+export async function openDroxHfHubView(deps: IDroxOpenWorkbenchViewsDeps | IViewsService): Promise<void> {
+	const { viewsService, layoutService, environmentService } = normalizeDeps(deps);
+	if (environmentService?.isSessionsWindow) {
+		layoutService?.setPartHidden(false, Parts.AUXILIARYBAR_PART);
+		await viewsService.openViewContainer(DroxViews.HfHubSessionsViewContainerId, true);
+		await viewsService.openView(DroxViews.HfHubSessionsViewId, true);
+		return;
+	}
+	layoutService?.setPartHidden(false, Parts.SIDEBAR_PART);
+	await viewsService.openViewContainer(DroxViews.HfHubViewContainerId, true);
+	await viewsService.openView(DroxViews.HfHubViewId, true);
+}
+
 /** Opens the shared @Codebase cockpit — IDE sidebar · Agents auxiliary bar. */
 export async function openDroxCodebaseCockpit(deps: IDroxOpenWorkbenchViewsDeps | IViewsService): Promise<void> {
 	const { viewsService, layoutService, environmentService } = normalizeDeps(deps);

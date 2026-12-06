@@ -16,6 +16,7 @@ import {
 	IDroxPortForwardProbeArgs,
 	IDroxPortForwardStartArgs,
 	IDroxPortForwardStopArgs,
+	IDroxHfMachineProbeArgs,
 } from '../common/droxIpc.js';
 import { DroxEngineMainService } from './droxEngineMainService.js';
 
@@ -63,6 +64,8 @@ export class DroxEngineChannel implements IServerChannel<string> {
 				return undefined as T;
 			case DroxEngineCommand.PortForwardProbe:
 				return await this.service.portForwardProbe(arg as IDroxPortForwardProbeArgs) as T;
+			case DroxEngineCommand.ProbeHfMachine:
+				return await this.service.probeHfMachine(arg as IDroxHfMachineProbeArgs) as T;
 			case DroxEngineCommand.Shutdown:
 				return await this.service.shutdown((arg as { windowId: number }).windowId) as T;
 			case DroxEngineCommand.Dispose: {

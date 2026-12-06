@@ -1,0 +1,164 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.drox-hf-hub-host {
+	overflow: hidden;
+}
+
+.drox-hf-hub-root {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	padding: 8px 10px 12px;
+	gap: 8px;
+	overflow: hidden;
+}
+
+.drox-hf-hub-root h3 {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.drox-hf-hub-muted {
+	margin: 0;
+	opacity: 0.75;
+	font-size: 11px;
+	line-height: 1.4;
+}
+
+.drox-hf-hub-row {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+}
+
+.drox-hf-hub-row input,
+.drox-hf-hub-row select {
+	flex: 1;
+	min-width: 0;
+	height: 24px;
+	padding: 0 6px;
+}
+
+.drox-hf-hub-hw {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: flex-end;
+}
+
+.drox-hf-hub-field {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	font-size: 10px;
+	opacity: 0.85;
+	flex: 0 0 72px;
+}
+
+.drox-hf-hub-field input {
+	flex: 0 0 24px;
+	height: 24px;
+	min-height: 24px;
+	max-height: 24px;
+	padding: 0 6px;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.drox-hf-hub-field-cpu {
+	flex: 1 1 160px;
+	min-width: 120px;
+	max-width: 100%;
+}
+
+.drox-hf-hub-list {
+	flex: 1;
+	overflow: auto;
+	border: 1px solid var(--vscode-widget-border, transparent);
+	border-radius: 4px;
+}
+
+.drox-hf-hub-repo {
+	border-bottom: 1px solid var(--vscode-widget-border, transparent);
+}
+
+.drox-hf-hub-repo-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	width: 100%;
+	padding: 6px 8px;
+	text-align: left;
+	background: transparent;
+	border: 0;
+	color: inherit;
+	cursor: pointer;
+}
+
+.drox-hf-hub-repo-head:hover {
+	background: var(--vscode-list-hoverBackground);
+}
+
+.drox-hf-hub-repo-meta {
+	display: block;
+	opacity: 0.7;
+	font-size: 11px;
+}
+
+.drox-hf-hub-files {
+	padding: 0 8px 8px 22px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.drox-hf-hub-repo.fit-fits,
+.drox-hf-hub-file.fit-fits {
+	background: color-mix(in srgb, var(--vscode-charts-green, #3fb950) 18%, transparent);
+}
+
+.drox-hf-hub-repo.fit-tight,
+.drox-hf-hub-file.fit-tight {
+	background: color-mix(in srgb, var(--vscode-charts-yellow, #d29922) 20%, transparent);
+}
+
+.drox-hf-hub-repo.fit-offload,
+.drox-hf-hub-file.fit-offload {
+	background: color-mix(in srgb, var(--vscode-charts-orange, #e36209) 18%, transparent);
+}
+
+.drox-hf-hub-repo.fit-no,
+.drox-hf-hub-file.fit-no {
+	background: color-mix(in srgb, var(--vscode-charts-red, #f85149) 16%, transparent);
+}
+
+.drox-hf-hub-file {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+	padding: 3px 6px;
+	border-radius: 3px;
+}
+
+.drox-hf-hub-file-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+
+.drox-hf-hub-progress {
+	font-size: 11px;
+	line-height: 1.4;
+}
+
+.drox-hf-hub-progress meter {
+	width: 100%;
+}

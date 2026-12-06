@@ -1549,6 +1549,7 @@ suite('Drox — agent.run params', () => {
 
 	test('isDroxWebviewToHostMessage accepts setModel and refreshLlmModels', () => {
 		assert.ok(isDroxWebviewToHostMessage({ type: 'refreshLlmModels' }));
+		assert.ok(isDroxWebviewToHostMessage({ type: 'openHfHub' }));
 		assert.ok(isDroxWebviewToHostMessage({ type: 'showReleaseNotes' }));
 		assert.ok(isDroxWebviewToHostMessage({
 			type: 'testLlmConnection',

@@ -454,6 +454,20 @@ function createManageModelsAction(commandService: ICommandService, emptyModels =
 	};
 }
 
+function createDroxAddModelAction(commandService: ICommandService): IActionWidgetDropdownAction {
+	return {
+		id: 'droxAddModel',
+		enabled: true,
+		checked: false,
+		class: ThemeIcon.asClassName(Codicon.cloudDownload),
+		tooltip: localize('drox.modelPicker.addModelTooltip', "Search Hugging Face and pull a GGUF into Ollama"),
+		label: localize('drox.modelPicker.addModel', "Add a model…"),
+		run: () => {
+			void commandService.executeCommand(DroxCommands.OpenHfHub);
+		}
+	};
+}
+
 /**
  * Builds the grouped items for the model picker dropdown.
  *
@@ -486,6 +500,7 @@ export function buildModelPickerItems(
 	manageSettingsUrl: string | undefined,
 	useGroupedModelPicker: boolean,
 	manageModelsAction: IActionWidgetDropdownAction | undefined,
+	addModelAction: IActionWidgetDropdownAction | undefined,
 	chatEntitlementService: IChatEntitlementService,
 	showUnavailableFeatured: boolean,
 	showFeatured: boolean,
@@ -510,6 +525,16 @@ export function buildModelPickerItems(
 					disabled: false,
 					hideIcon: false,
 				});
+				if (addModelAction) {
+					items.push({
+						item: addModelAction,
+						kind: ActionListItemKind.Action,
+						label: addModelAction.label,
+						group: { title: '', icon: ThemeIcon.fromId(Codicon.cloudDownload.id) },
+						disabled: false,
+						hideIcon: false,
+					});
+				}
 				return items;
 			}
 			// Auto is not available for this session type (e.g. the Claude agent
@@ -1171,6 +1196,9 @@ export class ModelPickerWidget extends Disposable {
 		const manageModelsAction = canShowManageModelsAction
 			? createManageModelsAction(this._commandService, models.length === 0)
 			: undefined;
+		const addModelAction = isDroxModelPickerSurface()
+			? createDroxAddModelAction(this._commandService)
+			: undefined;
 		const logModelPickerInteraction = (interaction: ChatModelPickerInteraction) => {
 			this._telemetryService.publicLog2<ChatModelPickerInteractionEvent, ChatModelPickerInteractionClassification>('chat.modelPickerInteraction', { interaction });
 		};
@@ -1200,6 +1228,7 @@ export class ModelPickerWidget extends Disposable {
 			this._delegate.useGroupedModelPicker(),
 			// Drox needs the Connect / Settings action in the empty-models list (not UBB-only).
 			(isUBB || isDroxModelPickerSurface()) ? manageModelsAction : undefined,
+			addModelAction,
 			this._entitlementService,
 			this._delegate.showUnavailableFeatured(),
 			this._delegate.showFeatured(),
@@ -1225,7 +1254,9 @@ export class ModelPickerWidget extends Disposable {
 			// Always show the filter to allow for the secondary heading to show
 			showFilter: true,
 			filterPlaceholder: localize('chat.modelPicker.search', "Search models"),
-			filterActions: !isUBB && manageModelsAction ? [manageModelsAction] : undefined,
+			filterActions: !isUBB && (manageModelsAction || addModelAction)
+				? [...(addModelAction ? [addModelAction] : []), ...(manageModelsAction ? [manageModelsAction] : [])]
+				: undefined,
 			focusFilterOnOpen: true,
 			collapsedByDefault: new Set([ModelPickerSection.Other]),
 			onDidToggleSection: (section: string, collapsed: boolean) => {

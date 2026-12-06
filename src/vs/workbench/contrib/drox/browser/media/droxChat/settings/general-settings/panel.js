@@ -49,7 +49,7 @@
 		const panel = D.dom.generalSettingsPanelEl;
 		if (panel) {
 			for (const input of panel.querySelectorAll('input, select, button.general-settings-panel-btn')) {
-				if (input.id === 'general-settings-open-all' || input.id === 'general-settings-connect-ia') {
+				if (input.id === 'general-settings-open-all' || input.id === 'general-settings-connect-ia' || input.id === 'general-settings-add-model') {
 					continue;
 				}
 				input.disabled = disabled;

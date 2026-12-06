@@ -25,7 +25,10 @@ import {
 	IDroxPortForwardStartArgs,
 	IDroxPortForwardStartResult,
 	IDroxPortForwardStopArgs,
+	IDroxHfMachineProbeArgs,
 } from '../common/droxIpc.js';
+import { probeDroxHfMachine } from './droxHfHubProbe.js';
+import { IDroxHfMachine } from '../common/hfHub/droxHfHubMachine.js';
 import { IDroxBashExecArgs, IDroxBashExecResult } from '../common/droxBash.js';
 import { runDroxBashExec, skipActiveDroxBashExec } from './droxBashExec.js';
 import {
@@ -225,5 +228,9 @@ export class DroxEngineMainService extends Disposable {
 
 	portForwardProbe(args: IDroxPortForwardProbeArgs): Promise<IDroxPortForwardProbeResult> {
 		return this.portsHost.probe(args);
+	}
+
+	probeHfMachine(args: IDroxHfMachineProbeArgs): Promise<IDroxHfMachine> {
+		return probeDroxHfMachine(args?.folder);
 	}
 }

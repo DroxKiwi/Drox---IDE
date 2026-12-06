@@ -26,6 +26,14 @@
 				D.vscode.postMessage({ type: 'openSettings' });
 			});
 		}
+		const addModelBtn = document.getElementById('general-settings-add-model');
+		if (addModelBtn) {
+			addModelBtn.addEventListener('click', () => {
+				fn.persistGeneralSettingsFromPanel();
+				fn.closeGeneralSettingsPanel();
+				D.vscode.postMessage({ type: 'openHfHub' });
+			});
+		}
 		if (panel) {
 			for (const el of panel.querySelectorAll('input, select')) {
 				el.addEventListener('change', () => {

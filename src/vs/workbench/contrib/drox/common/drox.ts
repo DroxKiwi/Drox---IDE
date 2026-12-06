@@ -10,6 +10,12 @@ export namespace DroxViews {
 	/** Sidebar activity-bar container (replaces Explorer when active). */
 	export const ChangesViewContainerId = 'workbench.view.drox.changesContainer';
 	export const ChangesViewId = 'workbench.view.drox.changes';
+	/** Sidebar — Hugging Face GGUF catalog (search / fit / Ollama pull). */
+	export const HfHubViewContainerId = 'workbench.view.drox.hfHubContainer';
+	export const HfHubViewId = 'workbench.view.drox.hfHub';
+	/** Agents auxiliary bar — same catalog. */
+	export const HfHubSessionsViewContainerId = 'workbench.view.drox.hfHubSessionsContainer';
+	export const HfHubSessionsViewId = 'workbench.view.drox.hfHubSessions';
 	/** Sidebar activity-bar container — @Codebase cockpit (IDE). */
 	export const CodebaseViewContainerId = 'workbench.view.drox.codebaseContainer';
 	export const CodebaseViewId = 'workbench.view.drox.codebase';
@@ -68,6 +74,8 @@ export namespace DroxCommands {
 	export const OpenSdtcm = 'workbench.action.droxOpenSdtcm';
 	/** Center the open SDTCM map on the folder with the most links. */
 	export const CenterSdtcm = 'workbench.action.droxSdtcmCenter';
+	/** Open Hugging Face model catalog (sidebar / Agents aux). */
+	export const OpenHfHub = 'workbench.action.droxOpenHfHub';
 	/** Focus shared @Codebase cockpit (sidebar). */
 	export const FocusCodebase = 'workbench.action.droxFocusCodebase';
 	export const CodebaseReindex = 'workbench.action.droxCodebaseReindex';

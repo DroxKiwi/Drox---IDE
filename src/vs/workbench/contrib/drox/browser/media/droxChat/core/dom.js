@@ -75,6 +75,7 @@
 	D.dom.roleModelPanelReasoningEffortEl = /** @type {HTMLSelectElement | null} */ (document.getElementById('role-model-panel-reasoning-effort'));
 	D.dom.roleModelPanelThinkingBudgetEl = /** @type {HTMLInputElement | null} */ (document.getElementById('role-model-panel-thinking-budget'));
 	D.dom.roleModelPanelReloadEl = document.getElementById('role-model-panel-reload');
+	D.dom.roleModelPanelAddModelEl = document.getElementById('role-model-panel-add-model');
 	D.dom.roleModelPanelResetEl = document.getElementById('role-model-panel-reset');
 	D.dom.llmModelPickerWrapEl = document.getElementById('llm-model-picker-wrap');
 	D.dom.llmModelPickerEl = /** @type {HTMLSelectElement | null} */ (document.getElementById('llm-model-picker'));

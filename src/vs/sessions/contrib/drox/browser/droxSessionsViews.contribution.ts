@@ -6,7 +6,7 @@
 // allow-any-unicode-comment-file
 
 /**
- * Agents window hosts for Codebase + Regulation + Traffic + Ports + SDTCM on the AuxiliaryBar
+ * Agents window hosts for Models + Codebase + Regulation + Traffic + Ports + SDTCM on the AuxiliaryBar
  * (same pane classes as IDE sidebar). Keeps the Sessions history list
  * visible on the left; cockpit opens beside the chat like Changes.
  * SDTCM also reveals the editor, because the map itself is an editor tab.
@@ -24,7 +24,14 @@ import { DroxPortsViewPane } from '../../../../workbench/contrib/drox/browser/po
 import { DroxRegulationViewPane } from '../../../../workbench/contrib/drox/browser/regulation/droxRegulationViewPane.js';
 import { DroxSdtcmViewPane } from '../../../../workbench/contrib/drox/browser/sdtcm/droxSdtcmViewPane.js';
 import { DroxTrafficViewPane } from '../../../../workbench/contrib/drox/browser/traffic/droxTrafficViewPane.js';
+import { DroxHfHubViewPane } from '../../../../workbench/contrib/drox/browser/hfHub/droxHfHubViewPane.js';
 import { DroxViews } from '../../../../workbench/contrib/drox/common/drox.js';
+
+const hfHubSessionsIcon = registerIcon(
+	'drox-hf-hub-sessions-view-icon',
+	Codicon.cloudDownload,
+	localize('droxHfHubSessionsViewIcon', 'View icon of the Drox Hugging Face catalog (Agents).'),
+);
 
 const codebaseSessionsIcon = registerIcon(
 	'drox-codebase-sessions-view-icon',
@@ -58,6 +65,36 @@ const sdtcmSessionsIcon = registerIcon(
 
 const viewContainers = Registry.as<IViewContainersRegistry>(ViewExtensions.ViewContainersRegistry);
 const views = Registry.as<IViewsRegistry>(ViewExtensions.ViewsRegistry);
+
+const hfHubSessionsContainer = viewContainers.registerViewContainer({
+	id: DroxViews.HfHubSessionsViewContainerId,
+	title: localize2('drox.hfHubSessionsContainer.label', 'Models'),
+	icon: hfHubSessionsIcon,
+	ctorDescriptor: new SyncDescriptor(ViewPaneContainer, [DroxViews.HfHubSessionsViewContainerId, { mergeViewWithContainerWhenSingleView: true }]),
+	storageId: DroxViews.HfHubSessionsViewContainerId,
+	hideIfEmpty: false,
+	order: 19,
+	windowEnablement: WindowEnablement.Sessions,
+	openCommandActionDescriptor: {
+		id: DroxViews.HfHubSessionsViewContainerId,
+		mnemonicTitle: localize({ key: 'miDroxHfHubSessions', comment: ['&& denotes a mnemonic'] }, "&&Models"),
+		order: 19,
+	},
+}, ViewContainerLocation.AuxiliaryBar);
+
+views.registerViews([{
+	id: DroxViews.HfHubSessionsViewId,
+	name: localize2('drox.hfHubSessionsView.label', 'Models'),
+	containerIcon: hfHubSessionsIcon,
+	containerTitle: localize('drox.hfHubSessionsContainer.title', 'Models'),
+	singleViewPaneContainerTitle: localize('drox.hfHubSessionsContainer.title', 'Models'),
+	canToggleVisibility: false,
+	canMoveView: false,
+	weight: 100,
+	order: 0,
+	windowEnablement: WindowEnablement.Sessions,
+	ctorDescriptor: new SyncDescriptor(DroxHfHubViewPane),
+}], hfHubSessionsContainer);
 
 const codebaseSessionsContainer = viewContainers.registerViewContainer({
 	id: DroxViews.CodebaseSessionsViewContainerId,

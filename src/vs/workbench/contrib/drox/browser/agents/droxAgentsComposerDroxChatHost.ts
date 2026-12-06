@@ -621,6 +621,7 @@ export class DroxAgentsComposerDroxChatHost extends Disposable implements IDroxA
 		D.dom.roleModelPanelReasoningEffortEl = mainWindow.document.getElementById('role-model-panel-reasoning-effort') as HTMLSelectElement | null;
 		D.dom.roleModelPanelThinkingBudgetEl = mainWindow.document.getElementById('role-model-panel-thinking-budget') as HTMLInputElement | null;
 		D.dom.roleModelPanelReloadEl = mainWindow.document.getElementById('role-model-panel-reload');
+		D.dom.roleModelPanelAddModelEl = mainWindow.document.getElementById('role-model-panel-add-model');
 		D.dom.roleModelPanelResetEl = mainWindow.document.getElementById('role-model-panel-reset');
 	}
 
@@ -751,6 +752,15 @@ export class DroxAgentsComposerDroxChatHost extends Disposable implements IDroxA
 				}
 				this._reconcileVignetteUi();
 				await deps.commandService.executeCommand(DroxCommands.OpenSettings);
+				break;
+			case 'openHfHub':
+				await this._ensureReady();
+				this._bindDomFromVisibleRoot();
+				if (typeof this._drox().fn.closeGeneralSettingsPanel === 'function') {
+					this._drox().fn.closeGeneralSettingsPanel();
+				}
+				this._reconcileVignetteUi();
+				await deps.commandService.executeCommand(DroxCommands.OpenHfHub);
 				break;
 			default:
 				break;

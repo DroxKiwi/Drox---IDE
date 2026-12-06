@@ -156,20 +156,38 @@ export class DroxIdeModelPicker extends Disposable {
 		const triggerElement = this._triggerElement;
 
 		if (items.length === 0) {
-			void this.commandService.executeCommand(DroxCommands.ConnectAi);
+			void this.commandService.executeCommand(
+				this._isConnectionConfigured() ? DroxCommands.OpenHfHub : DroxCommands.ConnectAi,
+			);
 			return;
 		}
 
-		const actionItems: IActionListItem<IModelPickerItem>[] = items.map(item => ({
-			kind: ActionListItemKind.Action,
-			label: item.label,
-			group: { title: '', icon: Codicon.sparkle },
-			item: { ...item, checked: item.id === current },
-		}));
+		const addModelItem: IModelPickerItem = {
+			id: '__droxAddModel__',
+			label: localize('drox.modelPicker.addModel', 'Add a model…'),
+		};
+		const actionItems: IActionListItem<IModelPickerItem>[] = [
+			...items.map(item => ({
+				kind: ActionListItemKind.Action,
+				label: item.label,
+				group: { title: '', icon: Codicon.sparkle },
+				item: { ...item, checked: item.id === current },
+			})),
+			{
+				kind: ActionListItemKind.Action,
+				label: addModelItem.label,
+				group: { title: '', icon: Codicon.cloudDownload },
+				item: addModelItem,
+			},
+		];
 
 		const delegate: IActionListDelegate<IModelPickerItem> = {
 			onSelect: async (item) => {
 				this.actionWidgetService.hide();
+				if (item.id === addModelItem.id) {
+					void this.commandService.executeCommand(DroxCommands.OpenHfHub);
+					return;
+				}
 				const workspaceResource = this.workspaceContextService.getWorkspace().folders[0]?.uri;
 				await persistDroxArchitectModelUser(this.configurationService, item.id, workspaceResource);
 				this._updateTrigger();

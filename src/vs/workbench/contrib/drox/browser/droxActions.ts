@@ -27,6 +27,10 @@ import { IDroxRunRevertService } from '../common/droxRunRevertService.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
 import { IDroxAgentsComposerDroxChatHost } from './agents/droxAgentsComposerDroxChatHost.js';
 import { IDroxChatSessionService } from '../common/droxChatSessionService.js';
+import { IViewsService } from '../../../services/views/common/viewsService.js';
+import { IWorkbenchLayoutService } from '../../../services/layout/browser/layoutService.js';
+import { IWorkbenchEnvironmentService } from '../../../services/environment/common/environmentService.js';
+import { openDroxHfHubView } from './droxOpenWorkbenchViews.js';
 
 /** Search query for the Settings UI — all `drox.*` keys. */
 export const DROX_SETTINGS_SEARCH_QUERY = 'drox';
@@ -137,6 +141,25 @@ export function registerDroxActions(): void {
 				return;
 			}
 			await accessor.get(IDroxAgentsComposerDroxChatHost).openConnectionSetup();
+		}
+	});
+
+	registerAction2(class DroxOpenHfHubAction extends Action2 {
+		constructor() {
+			super({
+				id: DroxCommands.OpenHfHub,
+				title: localize2('drox.openHfHub', 'Add a model…'),
+				category: DROX_CATEGORY,
+				f1: true,
+			});
+		}
+
+		override async run(accessor: ServicesAccessor): Promise<void> {
+			await openDroxHfHubView({
+				viewsService: accessor.get(IViewsService),
+				layoutService: accessor.get(IWorkbenchLayoutService),
+				environmentService: accessor.get(IWorkbenchEnvironmentService),
+			});
 		}
 	});
 

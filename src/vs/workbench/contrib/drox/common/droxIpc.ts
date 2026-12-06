@@ -22,8 +22,14 @@ export const enum DroxEngineCommand {
 	PortForwardStart = 'portForwardStart',
 	PortForwardStop = 'portForwardStop',
 	PortForwardProbe = 'portForwardProbe',
+	/** VRAM / RAM / SSD / CPU probe (main process — renderer cannot import Node builtins). */
+	ProbeHfMachine = 'probeHfMachine',
 	Shutdown = 'shutdown',
 	Dispose = 'dispose',
+}
+
+export interface IDroxHfMachineProbeArgs {
+	readonly folder?: string;
 }
 
 export interface IDroxPortForwardStartArgs {

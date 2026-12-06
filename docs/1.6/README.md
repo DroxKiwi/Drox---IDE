@@ -19,13 +19,14 @@
 | [**1.6.9/**](1.6.9/README.md) | Carte SDTCM sans plafond, plusieurs racines, silhouette lisible | **Stable** (`v1.6.9`) |
 | [**1.6.10/**](1.6.10/README.md) | Reprise Cline, règles projet, surface d’outils custom, puis inventaires | **Stable** (`v1.6.10`) |
 | [**1.6.11/**](1.6.11/README.md) | Un seul comportement moteur, harness court, cartes `file_edit` par extraits | **Stable** (`v1.6.11`) |
-| [**1.6.12/**](1.6.12/README.md) | Fil chat, mermaid, Open VSX, À propos Drox | **Stable** ([`v1.6.12`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)) |
+| [**1.6.12/**](1.6.12/README.md) | Fil chat, mermaid, Open VSX, À propos Drox | **Stable** ([`v1.6.12`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.12)) |
+| [**1.6.13/**](1.6.13/README.md) | Catalogue Hugging Face (picker / panneau, pas le header) | **Stable** ([`v1.6.13`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.13)) |
 
 ---
 
 ## Git — ne pas polluer `main`
 
-`main` = dernier **produit stable shippé** (aujourd’hui [`v1.6.12`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)).
+`main` = dernier **produit stable shippé** (aujourd’hui [`v1.6.13`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)).
 
 | Branche | Rôle |
 |---------|------|
