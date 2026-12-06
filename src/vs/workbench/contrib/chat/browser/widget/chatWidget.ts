@@ -2914,6 +2914,12 @@ export class ChatWidget extends Disposable implements IChatWidget {
 
 	layout(height: number, width: number): void {
 		width = Math.min(width, this.viewOptions.renderStyle === 'minimal' ? width : 950); // no min width of inline chat
+		if (this.viewOptions.renderStyle !== 'minimal' && this.container) {
+			const sessionWidth = this.container.clientWidth;
+			if (sessionWidth > 0) {
+				width = Math.min(width, sessionWidth);
+			}
+		}
 
 		this.bodyDimension = new dom.Dimension(width, height);
 

@@ -4549,6 +4549,13 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 	private _layout(width: number, allowRecurse = true): void {
 		const data = this.getLayoutData();
 
+		// CSS may cap `.interactive-input-part` (discussion column) while the
+		// parent pane is wider. Monaco wrap must use the visible box, not the window.
+		const visualWidth = this.container?.clientWidth ?? 0;
+		if (visualWidth > 0) {
+			width = Math.min(width, visualWidth);
+		}
+
 		const followupsWidth = width - data.inputPartHorizontalPadding;
 		this.followupsContainer.style.width = `${followupsWidth}px`;
 

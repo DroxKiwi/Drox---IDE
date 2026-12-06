@@ -444,8 +444,10 @@
 	color: var(--vscode-chat-linesRemovedForeground, #f85149);
 }
 
+/* Même colonne 950px que le layout ChatWidget / Agents — plus de 760px
+ * (le wrap suivait la fenêtre jusqu’à 950 pendant que le cadre restait à 760). */
 .drox-ide-native-chat-active .drox-discussion-shell .interactive-input-part {
-	max-width: 760px;
+	max-width: 950px;
 	margin-inline: auto;
 	width: 100%;
 }

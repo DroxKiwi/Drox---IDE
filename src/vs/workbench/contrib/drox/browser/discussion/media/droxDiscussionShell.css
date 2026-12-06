@@ -9,6 +9,27 @@
 	--chat-content-horizontal-padding: 64px;
 }
 
+/*
+ * Colonne visible (fil + composer). Le pane / `.interactive-session` peut
+ * rester full-width (scrollbar) ; le wrap Monaco doit suivre cette colonne,
+ * pas la fenêtre.
+ */
+.drox-discussion-shell .interactive-session .interactive-input-part,
+.drox-discussion-shell .interactive-session .interactive-item-container,
+.drox-discussion-shell .interactive-session > .chat-suggest-next-widget {
+	max-width: 950px;
+	margin-inline: auto;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.drox-discussion-shell .interactive-session .chat-input-container,
+.drox-discussion-shell .interactive-session .interactive-input-editor,
+.drox-discussion-shell .interactive-session .interactive-input-editor .monaco-editor {
+	max-width: 100%;
+	overflow-x: hidden;
+}
+
 .drox-discussion-shell .chat-input-toolbar .action-item:empty,
 .drox-discussion-shell .chat-secondary-input-toolbar .action-item:empty {
 	display: none !important;
