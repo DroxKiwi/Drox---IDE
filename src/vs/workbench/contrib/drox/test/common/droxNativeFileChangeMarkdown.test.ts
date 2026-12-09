@@ -32,5 +32,8 @@ suite('droxNativeFileChangeMarkdown', () => {
 		assert.ok(html.includes('workbench.action.droxOpenSessionFile'));
 		assert.ok(html.includes('data-path='));
 		assert.ok(html.includes('data-tool-id="tool_1"'));
+		assert.ok(html.includes('is-collapsed'));
+		assert.ok(html.includes('fc-peek-changes'));
+		assert.ok(html.includes('fc-toggle'));
 	});
 });

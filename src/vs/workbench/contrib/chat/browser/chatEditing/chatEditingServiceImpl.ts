@@ -295,6 +295,17 @@ export class ChatEditingService extends Disposable implements IChatEditingServic
 					continue;
 				}
 
+				if (part.kind === 'externalEdit') {
+					if (!editsSeen[i]) {
+						editsSeen[i] = { kind: K.Workspace };
+						await session.ingestCompletedExternalEdit(part, responseModel, part.undoStopId ?? undoStop ?? responseModel.requestId);
+					}
+					if (openChatEditedFiles) {
+						ensureEditorOpen(part.uri);
+					}
+					continue;
+				}
+
 				if (part.kind !== 'textEditGroup' && part.kind !== 'notebookEditGroup') {
 					continue;
 				}

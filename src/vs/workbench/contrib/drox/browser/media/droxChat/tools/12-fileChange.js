@@ -187,7 +187,7 @@
 		header.title = 'Open in editor';
 
 		const toggleBtn = fn.createDisclosureToggle({
-			expanded: true,
+			expanded: false,
 			extraClass: 'fc-toggle',
 			title: 'Expand / collapse diff',
 		});
@@ -286,11 +286,30 @@
 			}
 		};
 
+		const toggleCollapsed = () => {
+			const collapsed = card.classList.toggle('is-collapsed');
+			fn.syncDisclosureToggle(toggleBtn, !collapsed);
+			if (collapsed) {
+				fn.pinFileChangePeek?.(card);
+			}
+		};
+
 		header.addEventListener('click', (ev) => {
-			if (ev.target.closest('.fc-toggle, .fc-open, .fc-undo, .fc-redo')) {
+			if (ev.target.closest('.fc-open, .fc-undo, .fc-redo, .fc-path')) {
+				if (ev.target.closest('.fc-path')) {
+					openInEditor(ev);
+				}
 				return;
 			}
-			openInEditor(ev);
+			if (ev.target.closest('.fc-toggle')) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				toggleCollapsed();
+				return;
+			}
+			ev.preventDefault();
+			ev.stopPropagation();
+			toggleCollapsed();
 		});
 		openBtn.addEventListener('click', openInEditor);
 
@@ -304,8 +323,7 @@
 		toggleBtn.addEventListener('click', (ev) => {
 			ev.preventDefault();
 			ev.stopPropagation();
-			const collapsed = card.classList.toggle('is-collapsed');
-			fn.syncDisclosureToggle(toggleBtn, !collapsed);
+			toggleCollapsed();
 		});
 
 		header.appendChild(toggleBtn);
@@ -321,6 +339,11 @@
 		header.appendChild(openBtn);
 		card.appendChild(header);
 		card.appendChild(body);
+		card.classList.add('is-collapsed');
+		if (diffRoot.querySelector('.diff-add, .diff-rem')) {
+			card.classList.add('fc-peek-changes');
+		}
+		fn.pinFileChangePeek?.(card);
 
 		fn.mountFileChangeCard(card, toolId);
 		fn.syncWorkSummaryStats?.(D.state.runStripEl);

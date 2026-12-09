@@ -22,7 +22,7 @@ import { ILogService } from '../../../../../platform/log/common/log.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../../common/contributions.js';
 import { isDroxNativeChatStackEnabled } from '../../common/droxAgentsConfiguration.js';
 import { DroxCommands } from '../../common/drox.js';
-import { resolveFileChangeOpenTarget } from './droxNativeFileChangeClick.js';
+import { resolveFileChangeOpenTarget, toggleFileChangeCardCollapsed } from './droxNativeFileChangeClick.js';
 
 class DroxNativeFileChangeClickContribution extends Disposable implements IWorkbenchContribution {
 
@@ -47,6 +47,12 @@ class DroxNativeFileChangeClickContribution extends Disposable implements IWorkb
 
 	private attachDocument(doc: Document): void {
 		this._register(addDisposableListener(doc, 'click', e => {
+			if (toggleFileChangeCardCollapsed(e.target)) {
+				e.preventDefault();
+				e.stopPropagation();
+				e.stopImmediatePropagation();
+				return;
+			}
 			const target = resolveFileChangeOpenTarget(e.target);
 			if (!target) {
 				return;

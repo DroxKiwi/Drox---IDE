@@ -4,8 +4,10 @@
 
 - <span style="color:#3fb950">+</span> Jauge **ctx** : camembert à côté du chiffre (remplissage selon `used / max`), survol = compaction, clic = `/compact` (`session.compact`).
 - <span style="color:#3fb950">+</span> **`session_search`** : recherche **à la demande** dans l’archive de **cette** discussion (y compris après compact). Pas d’injection automatique.
+- <span style="color:#3fb950">+</span> **Keep** des edits agent : **Keep All** au-dessus du composer, Keep par fichier, Keep par hunk dans l’éditeur.
+- <span style="color:#3fb950">+</span> Diffs du fil **repliés** par défaut (aperçu des premières lignes `+/-`, sans scroll interne) ; dépliés = diff entier + scroll.
 
-**Ajouts : 2**
+**Ajouts : 4**
 
 ## <span style="color:#f85149">Corrections</span>
 
@@ -15,4 +17,4 @@
 
 **Ajouts : 3** · **Suppressions : 0**
 
-**Total des ajouts : 5** · **Total des suppressions : 0**
+**Total des ajouts : 7** · **Total des suppressions : 0**

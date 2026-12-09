@@ -196,7 +196,7 @@ export class ChatEditingAcceptAllAction extends EditingSessionAction {
 	constructor() {
 		super({
 			id: 'chatEditing.acceptAllFiles',
-			title: localize('accept', 'Keep'),
+			title: localize('accept', 'Keep All'),
 			icon: Codicon.check,
 			tooltip: localize('acceptAllEdits', 'Keep All Edits'),
 			precondition: hasUndecidedChatEditingResourceContextKey,

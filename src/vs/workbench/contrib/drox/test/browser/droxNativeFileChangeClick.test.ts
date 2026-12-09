@@ -8,6 +8,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import {
 	eventTargetElement,
 	resolveFileChangeOpenTarget,
+	toggleFileChangeCardCollapsed,
 } from '../../browser/agents/droxNativeFileChangeClick.js';
 
 suite('Drox — native file-change click target', () => {
@@ -126,6 +127,51 @@ suite('Drox — native file-change click target', () => {
 
 		try {
 			assert.strictEqual(resolveFileChangeOpenTarget(line), undefined);
+		} finally {
+			card.remove();
+		}
+	});
+
+	test('resolveFileChangeOpenTarget ignores summary row (expand, not open)', () => {
+		const card = document.createElement('div');
+		card.className = 'drox-native-file-change is-collapsed';
+		card.setAttribute('data-path', 'C:/repo/a.ts');
+		const summary = document.createElement('div');
+		summary.className = 'fc-summary';
+		const op = document.createElement('span');
+		op.className = 'fc-op';
+		op.textContent = 'edited';
+		const path = document.createElement('a');
+		path.className = 'fc-path';
+		path.textContent = 'a.ts';
+		summary.appendChild(op);
+		summary.appendChild(path);
+		card.appendChild(summary);
+		document.body.appendChild(card);
+		try {
+			assert.strictEqual(resolveFileChangeOpenTarget(op), undefined);
+			assert.ok(resolveFileChangeOpenTarget(path));
+		} finally {
+			card.remove();
+		}
+	});
+
+	test('toggleFileChangeCardCollapsed flips is-collapsed on summary click', () => {
+		const card = document.createElement('div');
+		card.className = 'drox-native-file-change is-collapsed';
+		const summary = document.createElement('div');
+		summary.className = 'fc-summary';
+		const toggle = document.createElement('span');
+		toggle.className = 'fc-toggle';
+		summary.appendChild(toggle);
+		card.appendChild(summary);
+		document.body.appendChild(card);
+		try {
+			assert.strictEqual(toggleFileChangeCardCollapsed(toggle), true);
+			assert.ok(!card.classList.contains('is-collapsed'));
+			assert.strictEqual(toggle.getAttribute('aria-expanded'), 'true');
+			assert.strictEqual(toggleFileChangeCardCollapsed(summary), true);
+			assert.ok(card.classList.contains('is-collapsed'));
 		} finally {
 			card.remove();
 		}

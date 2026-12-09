@@ -15,8 +15,8 @@ Analyse / comparaison : [CONTEXTE.md](CONTEXTE.md).
 - [x] **3. Chat long** — recherche historique ancien **à la demande**, pas d’heuristique.
 - [x] **4. Compaction proactive** — compact avant l’appel, anti-OOM (Cline / Pi / OpenCode).
 - [x] **5. Scroll génération** — plus d’auto-scroll / auto-focus si l’utilisateur a quitté le bas.
-- [ ] **6. Keep diffs** — Keep all / fichier / hunk (cadrage Cursor).
-- [ ] **7. Diffs dans le fil** — repliés par défaut (Cursor) : aperçu des premières lignes changées, pas de scroll interne ; déplié = diff entier + scroll.
+- [x] **6. Keep diffs** — Keep all / fichier / hunk (cadrage Cursor).
+- [x] **7. Diffs dans le fil** — repliés par défaut (Cursor) : aperçu des premières lignes changées, pas de scroll interne ; déplié = diff entier + scroll.
 
 ## Décidé (cadrage utilisateur)
 
@@ -91,6 +91,8 @@ Le clic sur un diff du fil **ouvre déjà** le fichier dans l’IDE. À garder.
 
 L’overlay actuel Changes / Commit n’est **pas** ce contrat (git session, pas revue Cursor des edits agent).
 
+**Fait** : les `externalEdit` Drox (déjà sur disque) sont **ingérés** dans la session d’édition chat — Keep All au-dessus du composer, Keep fichier, Keep hunk dans l’éditeur. Clic sur la pilule du fil = ouvrir le fichier (diffs inline), pas un diff snapshot à côté.
+
 Noté produit : [latest.md](../../releases-notes/latest.md).
 
 ### 7. Diffs dans le chat — repliés, puis tout le fichier
@@ -110,6 +112,8 @@ Référence visuelle : cartes Cursor (en-tête fichier `+N -M`, corps **diff col
 - Clic fichier → ouvrir dans l’éditeur (déjà vrai, à garder). Keep §6 est un chantier **séparé** (accepter les edits), pas ce chrome.
 
 S’applique au fil **native** (cartes `fileChange` / codeblock diff) **et** webview `#log` (`.msg-file-change`) pour le même contrat.
+
+**Fait** : replié par défaut (peek `+/-`, `overflow: hidden`) ; chevron / en-tête déplie (scroll interne) ; clic chemin = ouvrir l’éditeur.
 
 ## Hors 1.6.15 (sauf si ça bloque le lot)
 

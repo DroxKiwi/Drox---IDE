@@ -107,8 +107,8 @@
 	padding: 0;
 }
 
-.drox-ide-native-chat-active .drox-native-file-change .fc-diff,
-.drox-agents-retro-active .drox-native-file-change .fc-diff {
+.drox-ide-native-chat-active .drox-native-file-change:not(.is-collapsed) .fc-diff,
+.drox-agents-retro-active .drox-native-file-change:not(.is-collapsed) .fc-diff {
 	max-height: 280px;
 	overflow: auto;
 	overscroll-behavior: contain;
@@ -116,6 +116,61 @@
 	font-family: var(--vscode-editor-font-family);
 	font-size: 11px;
 	line-height: 1.45;
+}
+
+.drox-ide-native-chat-active .drox-native-file-change.is-collapsed > .fc-body,
+.drox-agents-retro-active .drox-native-file-change.is-collapsed > .fc-body {
+	display: block;
+	max-height: 7.4em;
+	overflow: hidden;
+}
+
+.drox-ide-native-chat-active .drox-native-file-change.is-collapsed .fc-diff,
+.drox-agents-retro-active .drox-native-file-change.is-collapsed .fc-diff {
+	max-height: none;
+	overflow: hidden;
+	padding: 4px 0;
+	font-family: var(--vscode-editor-font-family);
+	font-size: 11px;
+	line-height: 1.45;
+}
+
+.drox-ide-native-chat-active .drox-native-file-change.is-collapsed.fc-peek-changes .diff-line.diff-ctx,
+.drox-ide-native-chat-active .drox-native-file-change.is-collapsed.fc-peek-changes .diff-line.diff-hunk,
+.drox-agents-retro-active .drox-native-file-change.is-collapsed.fc-peek-changes .diff-line.diff-ctx,
+.drox-agents-retro-active .drox-native-file-change.is-collapsed.fc-peek-changes .diff-line.diff-hunk {
+	display: none;
+}
+
+.drox-ide-native-chat-active .drox-native-file-change .fc-toggle,
+.drox-agents-retro-active .drox-native-file-change .fc-toggle {
+	width: 16px;
+	height: 16px;
+	flex: 0 0 16px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	color: var(--vscode-descriptionForeground);
+}
+
+.drox-ide-native-chat-active .drox-native-file-change .fc-toggle::before,
+.drox-agents-retro-active .drox-native-file-change .fc-toggle::before {
+	content: '';
+	display: block;
+	width: 0;
+	height: 0;
+	border-top: 5px solid currentColor;
+	border-left: 4px solid transparent;
+	border-right: 4px solid transparent;
+}
+
+.drox-ide-native-chat-active .drox-native-file-change.is-collapsed .fc-toggle::before,
+.drox-agents-retro-active .drox-native-file-change.is-collapsed .fc-toggle::before {
+	border-top: 4px solid transparent;
+	border-bottom: 4px solid transparent;
+	border-left: 5px solid currentColor;
+	border-right: none;
 }
 
 .drox-ide-native-chat-active .drox-native-file-change .diff-line,
@@ -229,6 +284,17 @@
 
 .drox-changes-inline-host .drox-native-file-change > .fc-body {
 	padding: 0;
+}
+
+.drox-changes-inline-host .drox-native-file-change.is-collapsed > .fc-body,
+.drox-changes-inline-host .drox-native-file-change.is-collapsed .fc-diff {
+	max-height: none;
+	overflow: visible;
+}
+
+.drox-changes-inline-host .drox-native-file-change.is-collapsed.fc-peek-changes .diff-line.diff-ctx,
+.drox-changes-inline-host .drox-native-file-change.is-collapsed.fc-peek-changes .diff-line.diff-hunk {
+	display: block;
 }
 
 .drox-changes-inline-host .drox-native-file-change .fc-diff {

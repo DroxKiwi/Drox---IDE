@@ -242,15 +242,24 @@ body {
 	border-bottom-color: var(--vscode-widget-border, var(--vscode-panel-border));
 }
 
-#log .msg-file-change > .fc-body,
-.drox-run-chronology .msg-file-change > .fc-body,
-.drox-run-answer .msg-file-change > .fc-body {
+#log .msg-file-change:not(.is-collapsed) > .fc-body,
+.drox-run-chronology .msg-file-change:not(.is-collapsed) > .fc-body,
+.drox-run-answer .msg-file-change:not(.is-collapsed) > .fc-body {
 	display: block;
 	max-height: min(52vh, 360px);
 	overflow-x: hidden;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	background: color-mix(in srgb, var(--vscode-editor-background) 92%, var(--drox-thread-brown-deep) 8%);
+}
+
+#log .msg-file-change.is-collapsed > .fc-body,
+.drox-run-chronology .msg-file-change.is-collapsed > .fc-body,
+.drox-run-answer .msg-file-change.is-collapsed > .fc-body {
+	display: block;
+	max-height: 7.4em;
+	overflow: hidden;
+	overscroll-behavior: auto;
 }
 
 #log .msg-file-change .fc-diff,

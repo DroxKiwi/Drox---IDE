@@ -56,4 +56,21 @@
 		}
 		fn.scrollLog();
 	};
+
+	/** Collapsed peek: first +/- line at the top of the clipped body. */
+	fn.pinFileChangePeek = function (card) {
+		if (!card || !card.classList.contains('is-collapsed')) {
+			return;
+		}
+		const body = card.querySelector('.fc-body');
+		if (!body) {
+			return;
+		}
+		const first = body.querySelector('.diff-line.diff-add, .diff-line.diff-rem');
+		if (!first) {
+			body.scrollTop = 0;
+			return;
+		}
+		body.scrollTop = Math.max(0, first.offsetTop - body.offsetTop);
+	};
 })(globalThis.DroxChat);

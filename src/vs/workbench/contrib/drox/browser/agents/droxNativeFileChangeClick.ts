@@ -45,9 +45,8 @@ export function resolveFileChangeOpenTarget(from: EventTarget | null): { path: s
 		return undefined;
 	}
 
-	// Open on path click, or on the summary row (op / icon / stats) — not the diff body.
-	const inSummary = !!el.closest('.fc-summary');
-	if (!onPath && !inSummary) {
+	// Open only on the path link — summary / chevron expand the peek instead.
+	if (!onPath) {
 		return undefined;
 	}
 
@@ -67,4 +66,34 @@ export function resolveFileChangeOpenTarget(from: EventTarget | null): { path: s
 		|| card.getAttribute('data-tool-id')
 		|| undefined;
 	return { path: trimmed, toolId: toolId?.trim() || undefined };
+}
+
+export function toggleFileChangeCardCollapsed(from: EventTarget | null): boolean {
+	const el = eventTargetElement(from);
+	if (!el) {
+		return false;
+	}
+	if (el.closest('.fc-undo, .fc-redo, .fc-path, .fc-open')) {
+		return false;
+	}
+	const card = el.closest(FILE_CHANGE_CARD_SELECTOR);
+	if (!(card instanceof HTMLElement)) {
+		return false;
+	}
+	if (!el.closest('.fc-summary, .fc-toggle')) {
+		return false;
+	}
+	const collapsed = card.classList.toggle('is-collapsed');
+	const toggle = card.querySelector('.fc-toggle');
+	if (toggle instanceof HTMLElement) {
+		toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+	}
+	if (collapsed) {
+		const body = card.querySelector('.fc-body');
+		const first = body?.querySelector('.diff-line.diff-add, .diff-line.diff-rem');
+		if (body instanceof HTMLElement && first instanceof HTMLElement) {
+			body.scrollTop = Math.max(0, first.offsetTop - body.offsetTop);
+		}
+	}
+	return true;
 }

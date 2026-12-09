@@ -40,7 +40,7 @@ import { CellUri, ICellEditOperation } from '../../../notebook/common/notebookCo
 import { INotebookService } from '../../../notebook/common/notebookService.js';
 import { chatEditingSessionIsReady, ChatEditingSessionState, ChatEditKind, getMultiDiffSourceUri, IChatEditingSession, IEditSessionEntryDiff, IModifiedEntryTelemetryInfo, IModifiedFileEntry, ISnapshotEntry, IStreamingEdits, ModifiedFileEntryState } from '../../common/editing/chatEditingService.js';
 import { IChatResponseModel } from '../../common/model/chatModel.js';
-import { IChatProgress, IChatWorkspaceEdit } from '../../common/chatService/chatService.js';
+import { IChatExternalEdit, IChatProgress, IChatWorkspaceEdit } from '../../common/chatService/chatService.js';
 import { ChatAgentLocation } from '../../common/constants.js';
 import { IChatEditingCheckpointTimeline } from './chatEditingCheckpointTimeline.js';
 import { ChatEditingCheckpointTimelineImpl, IChatEditingTimelineFsDelegate } from './chatEditingCheckpointTimelineImpl.js';
@@ -664,6 +664,43 @@ export class ChatEditingSession extends Disposable implements IChatEditingSessio
 			}
 			// Future: handle file creations and renames
 		}
+	}
+
+	/**
+	 * Fold a completed on-disk agent edit into this session so Keep All / Keep
+	 * file / Keep hunk work (Drox `externalEdit` is skipped by the streaming path).
+	 */
+	async ingestCompletedExternalEdit(edit: IChatExternalEdit, responseModel: IChatResponseModel, undoStopId: string): Promise<void> {
+		await chatEditingSessionIsReady(this);
+		if (edit.editKind === 'delete') {
+			this.startDeletion(edit.uri, responseModel, undoStopId);
+			return;
+		}
+
+		let initialContent = '';
+		if (edit.beforeContentUri) {
+			try {
+				const data = await this._fileService.readFile(edit.beforeContentUri);
+				initialContent = data.value.toString();
+			} catch {
+				initialContent = '';
+			}
+		}
+
+		const telemetryInfo = this._getTelemetryInfoForModel(responseModel);
+		const entry = await this._getOrCreateModifiedFileEntry(edit.uri, NotExistBehavior.Create, telemetryInfo, initialContent);
+		if (!entry) {
+			return;
+		}
+
+		entry.initialContent = initialContent;
+		await entry.resetEditTrackerToInitialContent();
+		await this._acceptStreamingEditsStart(responseModel, undoStopId, edit.uri);
+		await entry.revertToDisk();
+		const afterSnapshot = this._getCurrentTextOrNotebookSnapshot(entry) ?? '';
+		const edits = await entry.computeEditsFromSnapshots(initialContent, afterSnapshot);
+		this._recordEditOperations(entry, edit.uri, edits, responseModel);
+		await entry.acceptStreamingEditsEnd();
 	}
 
 	async startExternalEdits(responseModel: IChatResponseModel, operationId: number, resources: URI[], undoStopId: string, contentFor?: URI[]): Promise<IChatProgress[]> {

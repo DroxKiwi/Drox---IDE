@@ -105,18 +105,15 @@ export class ChatExternalEditContentPart extends ChatEditPillElement implements 
 
 	private openEdit({ editorOptions: options, openToSide }: IOpenEditorOptions): void {
 		const group = openToSide ? SIDE_GROUP : undefined;
-		if (this.edit.beforeContentUri && this.edit.afterContentUri) {
-			this.editorService.openEditor({
-				original: { resource: this.edit.beforeContentUri },
-				modified: { resource: this.edit.afterContentUri },
-				options,
-			}, group);
-		} else if (this.edit.editKind === 'delete' && this.edit.beforeContentUri) {
-			// The file no longer exists on disk; show the pre-deletion
-			// content from the snapshot instead of opening the missing URI.
+		if (this.edit.editKind === 'delete' && this.edit.beforeContentUri) {
 			this.editorService.openEditor({ resource: this.edit.beforeContentUri, options }, group);
-		} else if (this.edit.editKind !== 'delete') {
-			this.editorService.openEditor({ resource: this.edit.uri, options }, group);
+			return;
+		}
+		if (this.edit.editKind !== 'delete') {
+			this.editorService.openEditor({
+				resource: this.edit.uri,
+				options: { ...options, pinned: true },
+			}, group);
 		}
 	}
 

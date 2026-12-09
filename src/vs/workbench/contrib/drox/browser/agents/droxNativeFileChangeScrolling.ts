@@ -16,6 +16,14 @@ function findScrollableDiff(target: EventTarget | null): HTMLElement | undefined
 		return undefined;
 	}
 	const el = target instanceof HTMLElement ? target : target.parentElement;
+	const card = el?.closest('.drox-native-file-change, .msg-file-change');
+	if (card instanceof HTMLElement && card.classList.contains('is-collapsed')) {
+		return undefined;
+	}
+	const body = el?.closest('.fc-body');
+	if (body instanceof HTMLElement) {
+		return body;
+	}
 	return el?.closest(FC_DIFF_SELECTOR) ?? undefined;
 }
 

@@ -880,11 +880,11 @@ details.drox-run-work-collapsible > summary.drox-run-work-summary::-webkit-detai
 	opacity: 0.72;
 }
 
-/* Diffs fichier : scroll interne pour ne pas étirer tout le fil. */
-#log .msg-file-change > .fc-body,
-.drox-run-chronology .msg-file-change > .fc-body,
-.drox-run-answer .msg-file-change > .fc-body,
-.msg-file-change .fc-body {
+/* Expanded: inner scroll. Collapsed: clipped peek, no inner scroll. */
+#log .msg-file-change:not(.is-collapsed) > .fc-body,
+.drox-run-chronology .msg-file-change:not(.is-collapsed) > .fc-body,
+.drox-run-answer .msg-file-change:not(.is-collapsed) > .fc-body,
+.msg-file-change:not(.is-collapsed) .fc-body {
 	display: block;
 	max-height: min(52vh, 360px);
 	overflow-x: hidden;
@@ -5403,13 +5403,18 @@ button:disabled {
 	background: var(--vscode-list-hoverBackground);
 }
 
-.msg-file-change.is-collapsed > .fc-body {
-	display: none;
-}
-
+.msg-file-change.is-collapsed > .fc-body,
 #log .msg-file-change.is-collapsed > .fc-body,
 .drox-run-chronology .msg-file-change.is-collapsed > .fc-body,
 .drox-run-answer .msg-file-change.is-collapsed > .fc-body {
+	display: block;
+	max-height: 7.4em;
+	overflow: hidden;
+	overscroll-behavior: auto;
+}
+
+.msg-file-change.is-collapsed.fc-peek-changes .diff-line.diff-ctx,
+.msg-file-change.is-collapsed.fc-peek-changes .diff-line.diff-hunk {
 	display: none;
 }
 

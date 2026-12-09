@@ -35,6 +35,18 @@ function formatOpLabel(change: IDroxFileChangePayload): string {
 	return localize('drox.fileChange.op.edited', 'edited');
 }
 
+function hasVisibleChangeLines(diff: string, content: string): boolean {
+	if (content.trim().length > 0) {
+		return true;
+	}
+	for (const raw of diff.split(/\r?\n/)) {
+		if ((raw.startsWith('+') && !raw.startsWith('++')) || (raw.startsWith('-') && !raw.startsWith('--'))) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function buildDiffLinesHtml(diff: string, content: string): string {
 	const lines: string[] = [];
 	if (diff.trim().length > 0) {
@@ -85,7 +97,10 @@ export function buildDroxNativeFileChangeMarkdown(change: IDroxFileChangePayload
 	const added = Math.max(0, change.added ?? 0);
 	const removed = Math.max(0, change.removed ?? 0);
 	const op = formatOpLabel(change);
+	const peekChanges = hasVisibleChangeLines(change.diff, change.content);
 	const extraClass = [
+		'is-collapsed',
+		peekChanges ? 'fc-peek-changes' : '',
 		!change.applied ? 'is-not-applied' : '',
 		change.cancelled ? 'is-cancelled' : '',
 	].filter(Boolean).join(' ');
@@ -130,6 +145,7 @@ export function buildDroxNativeFileChangeMarkdown(change: IDroxFileChangePayload
 		filePath ? ` data-path="${escapeHtml(filePath)}"` : '',
 		`>`,
 		'<div class="fc-summary">',
+		'<span class="fc-toggle" role="button" aria-expanded="false"></span>',
 		'<span class="fc-icon" aria-hidden="true">📄</span>',
 		`<span class="fc-op">${escapeHtml(op)}</span>`,
 		pathHtml,
