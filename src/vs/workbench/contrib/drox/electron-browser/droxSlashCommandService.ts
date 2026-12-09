@@ -129,45 +129,9 @@ export class DroxSlashCommandService implements IDroxSlashCommandService {
 				return;
 			}
 
-			case 'compact': {
-				if (ctx.getCurrentRunId()) {
-					ctx.post({
-						kind: 'append',
-						role: 'error',
-						text: localize(
-							'drox.slash.compactBusy',
-							'A run is in progress — stop it, then run `/compact`.',
-						),
-					});
-					return;
-				}
-				const sessionId = ctx.getCurrentSessionId();
-				if (!sessionId) {
-					ctx.post({
-						kind: 'append',
-						role: 'system',
-						text: localize(
-							'drox.slash.compactNoSession',
-							'No session id — send at least one message, then run `/compact` when a transcript exists.',
-						),
-					});
-					return;
-				}
-				try {
-					const res = await this.sessionCompactService.compactSession(wsUri, sessionId, {
-						onActiveChange: active => ctx.post({ kind: 'compact', active }),
-					});
-					await this.longMemoryService.ingestFromSessionCompact(wsUri, sessionId, res);
-					ctx.post({ kind: 'append', role: 'system', text: formatSessionCompactChatMessage(res) });
-				} catch (e) {
-					ctx.post({
-						kind: 'append',
-						role: 'error',
-						text: e instanceof Error ? e.message : String(e),
-					});
-				}
+			case 'compact':
+				await this.compactCurrentSession(ctx);
 				return;
-			}
 
 			case 'session_end':
 			case 'end-session': {
@@ -244,6 +208,55 @@ export class DroxSlashCommandService implements IDroxSlashCommandService {
 					role: 'system',
 					text: localize('drox.slash.unknown', 'Unknown command: `/{0}`. Type `/help`.', command),
 				});
+		}
+	}
+
+	async compactCurrentSession(ctx: IDroxSlashCommandContext): Promise<void> {
+		const wsFolder = this.workspaceContextService.getWorkspace().folders[0];
+		if (!wsFolder) {
+			ctx.post({
+				kind: 'append',
+				role: 'error',
+				text: localize('drox.slash.noWorkspace', 'Open a workspace folder before using / commands.'),
+			});
+			return;
+		}
+		if (ctx.getCurrentRunId()) {
+			ctx.post({
+				kind: 'append',
+				role: 'error',
+				text: localize(
+					'drox.slash.compactBusy',
+					'A run is in progress — stop it, then run `/compact`.',
+				),
+			});
+			return;
+		}
+		const sessionId = ctx.getCurrentSessionId();
+		if (!sessionId) {
+			ctx.post({
+				kind: 'append',
+				role: 'system',
+				text: localize(
+					'drox.slash.compactNoSession',
+					'No session id — send at least one message, then run `/compact` when a transcript exists.',
+				),
+			});
+			return;
+		}
+		const wsUri = wsFolder.uri;
+		try {
+			const res = await this.sessionCompactService.compactSession(wsUri, sessionId, {
+				onActiveChange: active => ctx.post({ kind: 'compact', active }),
+			});
+			await this.longMemoryService.ingestFromSessionCompact(wsUri, sessionId, res);
+			ctx.post({ kind: 'append', role: 'system', text: formatSessionCompactChatMessage(res) });
+		} catch (e) {
+			ctx.post({
+				kind: 'append',
+				role: 'error',
+				text: e instanceof Error ? e.message : String(e),
+			});
 		}
 	}
 

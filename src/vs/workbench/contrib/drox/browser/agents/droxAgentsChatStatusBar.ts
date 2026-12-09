@@ -7,14 +7,24 @@
 
 import './media/droxAgentsChatStatusBar.css';
 import * as dom from '../../../../../base/browser/dom.js';
+import { getDefaultHoverDelegate } from '../../../../../base/browser/ui/hover/hoverDelegateFactory.js';
+import { StandardKeyboardEvent } from '../../../../../base/browser/keyboardEvent.js';
+import { KeyCode } from '../../../../../base/common/keyCodes.js';
 import { Disposable, DisposableStore } from '../../../../../base/common/lifecycle.js';
 import { localize } from '../../../../../nls.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
+import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
+import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { formatDroxContextUsageStatFromConfig, formatDroxCycleElapsed } from '../../common/droxChatUiStatsFormat.js';
+import { droxContextFillPercent } from '../../common/droxNumCtx.js';
 import { isDroxNativeChatStackEnabled } from '../../common/droxAgentsConfiguration.js';
-import { shouldMountDroxComposerChrome } from '../../common/droxAgentsSession.js';
+import { DroxChatSessionUri, shouldMountDroxComposerChrome } from '../../common/droxAgentsSession.js';
 import { IDroxAgentsChatUiStatsService } from './droxAgentsChatUiStatsService.js';
+import { IDroxChatSessionService } from '../../common/droxChatSessionService.js';
+import { DroxSlashHostMessage, IDroxSlashCommandService } from '../../common/droxSlashCommandService.js';
+import { IChatService } from '../../../chat/common/chatService/chatService.js';
+import { IChatWidgetService } from '../../../chat/browser/chat.js';
 
 const $ = dom.$;
 
@@ -25,10 +35,19 @@ export class DroxAgentsChatStatusBar extends Disposable {
 	private readonly _tokInEl: HTMLElement;
 	private readonly _tokOutEl: HTMLElement;
 	private readonly _cycleEl: HTMLElement;
+	private readonly _ctxStat: HTMLElement;
+	private readonly _ctxPie: HTMLElement;
 	private readonly _ctxEl: HTMLElement;
+	private _compactBusy = false;
 
 	constructor(
 		@IDroxAgentsChatUiStatsService private readonly uiStatsService: IDroxAgentsChatUiStatsService,
+		@IHoverService hoverService: IHoverService,
+		@IDroxSlashCommandService private readonly slashCommandService: IDroxSlashCommandService,
+		@IDroxChatSessionService private readonly chatSessionService: IDroxChatSessionService,
+		@IChatService private readonly chatService: IChatService,
+		@IChatWidgetService private readonly chatWidgetService: IChatWidgetService,
+		@INotificationService private readonly notificationService: INotificationService,
 	) {
 		super();
 
@@ -53,10 +72,31 @@ export class DroxAgentsChatStatusBar extends Disposable {
 		this._cycleEl = dom.append(cycle, $('strong'));
 		this._cycleEl.textContent = '00:00:00';
 
-		const ctx = dom.append(this.domNode, $('span.stat.stat-ctx'));
-		ctx.title = localize('droxChatCtxUsage', 'Context window usage (used / max) — estim. = RoughTokenCounter, provider = model usage.input_tokens');
-		dom.append(ctx, $('span')).textContent = 'ctx ';
-		this._ctxEl = dom.append(ctx, $('strong'));
+		this._ctxStat = dom.append(this.domNode, $('span.stat.stat-ctx'));
+		this._ctxStat.classList.add('is-clickable');
+		this._ctxStat.tabIndex = 0;
+		this._ctxStat.setAttribute('role', 'button');
+		this._ctxPie = dom.append(this._ctxStat, $('span.stat-ctx-pie'));
+		this._ctxPie.setAttribute('aria-hidden', 'true');
+		dom.append(this._ctxStat, $('span')).textContent = 'ctx ';
+		this._ctxEl = dom.append(this._ctxStat, $('strong'));
+
+		const compactHint = localize(
+			'droxChatCtxCompactHint',
+			'Click to compact the conversation context (same as /compact).',
+		);
+		this._register(hoverService.setupManagedHover(getDefaultHoverDelegate('element'), this._ctxStat, () => compactHint));
+		this._register(dom.addDisposableListener(this._ctxStat, 'click', e => {
+			e.preventDefault();
+			void this._compactFromGauge();
+		}));
+		this._register(dom.addDisposableListener(this._ctxStat, 'keydown', e => {
+			const key = new StandardKeyboardEvent(e);
+			if (key.keyCode === KeyCode.Enter || key.keyCode === KeyCode.Space) {
+				e.preventDefault();
+				void this._compactFromGauge();
+			}
+		}));
 
 		this._register(this.uiStatsService.onDidChange(() => this._render()));
 		this._render();
@@ -67,11 +107,67 @@ export class DroxAgentsChatStatusBar extends Disposable {
 		this._tokInEl.textContent = String(stats.totalIn);
 		this._tokOutEl.textContent = String(stats.totalOut);
 		this._cycleEl.textContent = formatDroxCycleElapsed(this.uiStatsService.getCycleElapsedMs());
-		this._ctxEl.textContent = formatDroxContextUsageStatFromConfig(
-			stats.ctx,
-			this.uiStatsService.getNumCtx(),
-			stats.ctxSource,
+		const max = stats.ctxMax > 0 ? stats.ctxMax : this.uiStatsService.getNumCtx();
+		this._ctxEl.textContent = formatDroxContextUsageStatFromConfig(stats.ctx, max);
+		const pct = droxContextFillPercent(stats.ctx, max);
+		this._ctxPie.style.setProperty('--drox-ctx-pct', String(pct));
+		this._ctxStat.classList.toggle('ctx-warn', pct >= 85);
+		this._ctxStat.classList.toggle('ctx-error', pct >= 97);
+		this._ctxStat.setAttribute(
+			'aria-label',
+			localize(
+				'droxChatCtxAria',
+				'Context {0}. Click to compact.',
+				formatDroxContextUsageStatFromConfig(stats.ctx, max),
+			),
 		);
+	}
+
+	private async _compactFromGauge(): Promise<void> {
+		if (this._compactBusy) {
+			return;
+		}
+		this._compactBusy = true;
+		this._ctxStat.classList.add('is-busy');
+		try {
+			await this.slashCommandService.compactCurrentSession({
+				post: message => this._postCompactMessage(message),
+				getCurrentSessionId: () => this.chatSessionService.getSessionId(),
+				getCurrentRunId: () => this.chatSessionService.getRunId(),
+				startNewChat: () => { /* jauge : compact only */ },
+			});
+		} finally {
+			this._compactBusy = false;
+			this._ctxStat.classList.remove('is-busy');
+		}
+	}
+
+	private _postCompactMessage(message: DroxSlashHostMessage): void {
+		if (message.kind === 'compact') {
+			this._ctxStat.classList.toggle('is-busy', message.active);
+			return;
+		}
+		if (message.kind !== 'append') {
+			return;
+		}
+		const sessionId = this.chatSessionService.getSessionId();
+		const resource = this.chatWidgetService.lastFocusedWidget?.viewModel?.sessionResource
+			?? (sessionId ? DroxChatSessionUri.forSession(sessionId) : undefined);
+		if (resource) {
+			this.chatService.addCompleteRequest(
+				resource,
+				localize('droxChatCtxCompactRequest', 'Context compact'),
+				undefined,
+				0,
+				{ message: message.text },
+			);
+			return;
+		}
+		if (message.role === 'error') {
+			this.notificationService.error(message.text);
+		} else {
+			this.notificationService.info(message.text);
+		}
 	}
 }
 

@@ -48,8 +48,18 @@ export function formatDroxContextUsageStat(usedTokens: number, maxCtx: number): 
 	if (max <= 0) {
 		return formatDroxNumCtxLabel(used) || '0';
 	}
-	const pct = Math.round((used / max) * 100);
+	const pct = Math.round(droxContextFillPercent(used, max));
 	return `${formatDroxNumCtxLabel(used)} / ${formatDroxNumCtxLabel(max)} (${pct}%)`;
+}
+
+/** Remplissage jauge 0–100 (camembert), plafonné même si used > max. */
+export function droxContextFillPercent(usedTokens: number, maxCtx: number): number {
+	const used = Math.max(0, Number.isFinite(usedTokens) ? usedTokens : 0);
+	const max = clampDroxNumCtx(maxCtx);
+	if (max <= 0) {
+		return 0;
+	}
+	return Math.min(100, (used / max) * 100);
 }
 
 export function clampDroxNumCtx(value: unknown): number {

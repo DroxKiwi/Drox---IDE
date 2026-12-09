@@ -10,7 +10,7 @@ import { Disposable } from '../../../../../base/common/lifecycle.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { registerSingleton, InstantiationType } from '../../../../../platform/instantiation/common/extensions.js';
 import { createDecorator } from '../../../../../platform/instantiation/common/instantiation.js';
-import { IDroxChatUiStatsSnapshot } from '../../common/droxChatUiStatsFormat.js';
+import { IDroxChatUiStatsSnapshot, readDroxContextGauge } from '../../common/droxChatUiStatsFormat.js';
 import { droxConfigChangeAffectsArchitectSettings } from '../../common/droxChatConfigSync.js';
 import { DroxSetting } from '../../common/droxConfiguration.js';
 import { clampDroxNumCtx } from '../../common/droxNumCtx.js';
@@ -28,12 +28,12 @@ export interface IDroxAgentsChatUiStatsService {
 	freezeCycleTimer(): void;
 	clearCycleTimer(): void;
 	trackUsage(inputTokens: number, outputTokens: number): void;
-	trackContext(tokensUsed: number): void;
+	trackContext(tokensUsed: number, ctxMax?: number): void;
 	handleAgentEvent(params: unknown): void;
 }
 
 function emptyStats(): IDroxChatUiStatsSnapshot {
-	return { totalIn: 0, totalOut: 0, ctx: 0, ctxSource: 'unknown' };
+	return { totalIn: 0, totalOut: 0, ctx: 0, ctxMax: 0 };
 }
 
 export class DroxAgentsChatUiStatsService extends Disposable implements IDroxAgentsChatUiStatsService {
@@ -112,22 +112,17 @@ export class DroxAgentsChatUiStatsService extends Disposable implements IDroxAge
 			this._stats = { ...this._stats, totalOut: this._stats.totalOut + outputTokens };
 			changed = true;
 		}
-		if (inputTokens > 0) {
-			// Provider usage écrase ctx — marquer la source (G-1).
-			this._stats = { ...this._stats, ctx: inputTokens, ctxSource: 'provider' };
-			changed = true;
-		}
 		if (changed) {
 			this._fireChange();
 		}
 	}
 
-	trackContext(tokensUsed: number): void {
+	trackContext(tokensUsed: number, ctxMax?: number): void {
 		if (tokensUsed <= 0) {
 			return;
 		}
-		// Estimation moteur (RoughTokenCounter) — ne pas confondre avec provider.
-		this._stats = { ...this._stats, ctx: tokensUsed, ctxSource: 'estimate' };
+		const max = ctxMax != null && ctxMax > 0 ? ctxMax : this._stats.ctxMax;
+		this._stats = { ...this._stats, ctx: tokensUsed, ctxMax: max };
 		this._fireChange();
 	}
 
@@ -138,13 +133,10 @@ export class DroxAgentsChatUiStatsService extends Disposable implements IDroxAge
 		}
 		switch (ev.kind) {
 			case 'context_usage': {
-				const tokens = Number(ev.parent_tokens ?? ev.parentTokens ?? 0);
-				this.trackContext(tokens);
-				return;
-			}
-			case 'context_snip': {
-				const after = Number(ev.tokens_used_after ?? ev.tokensUsedAfter ?? 0);
-				this.trackContext(after);
+				const gauge = readDroxContextGauge(ev);
+				if (gauge) {
+					this.trackContext(gauge.used, gauge.max);
+				}
 				return;
 			}
 			case 'turn_usage':

@@ -22,12 +22,13 @@
 | [**1.6.12/**](1.6.12/README.md) | Fil chat, mermaid, Open VSX, À propos Drox | **Stable** ([`v1.6.12`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.12)) |
 | [**1.6.13/**](1.6.13/README.md) | Catalogue Hugging Face (picker / panneau, pas le header) | **Stable** ([`v1.6.13`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.13)) |
 | [**1.6.14/**](1.6.14/README.md) | Wrap du fil / composer = largeur visible, pas la fenêtre | **Stable** ([`v1.6.14`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.14)) |
+| [**1.6.15/**](1.6.15/README.md) | Contexte, scroll génération, Keep diffs | **Ouverte** |
 
 ---
 
 ## Git — ne pas polluer `main`
 
-`main` = dernier **produit stable shippé** (aujourd’hui [`v1.6.14`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)).
+`main` = dernier **produit stable shippé** (aujourd’hui [`v1.6.14`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)). Travail en cours : branche `1.6.15`.
 
 | Branche | Rôle |
 |---------|------|

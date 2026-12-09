@@ -155,8 +155,15 @@ pub enum AgentEvent {
     /// Snapshot de l'historique réellement envoyé au modèle, avant un tour LLM.
     /// Activé seulement si `AgentConfig::history_probe` (outil dev IDE).
     HistoryProbe { entries: Vec<HistoryProbeEntry> },
-    /// Estimation live de la fenêtre de contexte (jetons historique) avant un tour LLM.
-    ContextUsage { parent_tokens: usize },
+    /// Jauge unique : tokens chargés / attendus et fenêtre `num_ctx`.
+    ContextUsage {
+        /// Provider `input_tokens` après un tour ; sinon estimate calibré.
+        #[serde(alias = "parent_tokens")]
+        used: usize,
+        /// Fenêtre utilisateur (`ContextBudget::window_size`).
+        #[serde(default)]
+        max: usize,
+    },
     /// Usage provider remonté à la fin d'un tour LLM (le run continue).
     TurnUsage { usage: Usage },
     /// Fin du tour agent (succès final, plus aucun tool call à exécuter).

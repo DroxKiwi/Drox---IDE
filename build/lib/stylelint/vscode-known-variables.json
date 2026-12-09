@@ -1087,6 +1087,7 @@
 		"--drox-cb-rule",
 		"--drox-cb-surface",
 		"--drox-chat-frame-radius",
+		"--drox-ctx-pct",
 		"--drox-explore-accent",
 		"--drox-explore-border",
 		"--drox-explore-surface",

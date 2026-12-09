@@ -224,35 +224,21 @@ async fn merge_ui_stats_from_agent_event(
             if usage.input_tokens > 0 || usage.output_tokens > 0 {
                 s.total_in = s.total_in.saturating_add(u64::from(usage.input_tokens));
                 s.total_out = s.total_out.saturating_add(u64::from(usage.output_tokens));
-                if usage.input_tokens > 0 {
-                    s.ctx = usage.input_tokens;
-                }
                 dirty = true;
             }
         }
-        AgentEvent::ContextUsage { parent_tokens } => {
-            s.ctx = usize_to_u32_saturated(*parent_tokens);
+        AgentEvent::ContextUsage { used, .. } => {
+            s.ctx = usize_to_u32_saturated(*used);
             dirty = true;
         }
-        AgentEvent::ContextSnip {
-            tokens_used_after, ..
-        } => {
-            s.ctx = usize_to_u32_saturated(*tokens_used_after);
-            dirty = true;
-        }
-        AgentEvent::ContextCompacted {
-            tokens_after,
-            usage,
-            ..
-        } => {
-            s.ctx = usize_to_u32_saturated(*tokens_after);
+        AgentEvent::ContextCompacted { usage, .. } => {
             if let Some(u) = usage {
                 if u.input_tokens > 0 || u.output_tokens > 0 {
                     s.total_in = s.total_in.saturating_add(u64::from(u.input_tokens));
                     s.total_out = s.total_out.saturating_add(u64::from(u.output_tokens));
+                    dirty = true;
                 }
             }
-            dirty = true;
         }
         _ => {}
     }

@@ -93,6 +93,8 @@ pub(super) struct DriveState {
     pub(super) round_tool_outputs: String,
     /// Derniers `input_tokens` remontés par le provider (ancrage compaction).
     pub(super) last_turn_input_tokens: usize,
+    /// Ratio `provider / estimate` du dernier tour (jauge + calibration).
+    pub(super) last_token_ratio: f64,
     /// Une récupération basic après overflow provider par tour LLM.
     pub(super) context_overflow_retry_used: bool,
 }

@@ -24,6 +24,7 @@ import {
 } from '../common/droxLoopAbort.js';
 import { markDroxPlanArchivedForNextRun } from '../common/droxPlanArchiveNote.js';
 import { DroxHostToWebviewMessage } from './droxChatBridge.js';
+import { readDroxContextGauge } from '../common/droxChatUiStatsFormat.js';
 import {
 	offerRunRecovery,
 	offerRunRecoveryAfterError,
@@ -304,10 +305,10 @@ export function dispatchAgentEvent(host: IDroxChatAgentEventHost, params: unknow
 		}
 
 		case 'context_usage': {
-			const tokens = Number(ev.parent_tokens ?? ev.parentTokens ?? 0);
-			if (tokens > 0) {
-				host.trackContextForActiveTab(tokens);
-				host.post({ kind: 'context', tokensUsed: tokens });
+			const gauge = readDroxContextGauge(ev);
+			if (gauge) {
+				host.trackContextForActiveTab(gauge.used);
+				host.post({ kind: 'context', tokensUsed: gauge.used });
 			}
 			return;
 		}
@@ -315,11 +316,6 @@ export function dispatchAgentEvent(host: IDroxChatAgentEventHost, params: unknow
 		case 'context_snip': {
 			const freed = Number(ev.tokens_freed ?? ev.tokensFreed ?? 0);
 			const snipped = Number(ev.blocks_snipped ?? ev.blocksSnipped ?? 0);
-			const after = Number(ev.tokens_used_after ?? ev.tokensUsedAfter ?? 0);
-			if (after > 0) {
-				host.trackContextForActiveTab(after);
-				host.post({ kind: 'context', tokensUsed: after });
-			}
 			if (freed > 0 || snipped > 0) {
 				host.post({
 					kind: 'append',
@@ -356,11 +352,6 @@ export function dispatchAgentEvent(host: IDroxChatAgentEventHost, params: unknow
 			if (inputTokens > 0 || outputTokens > 0) {
 				host.trackUsageForActiveTab(inputTokens, outputTokens);
 				host.post({ kind: 'usage', inputTokens, outputTokens });
-			}
-			// Parité TUI (`usage.rs`) : ctx = dernier `usage.input_tokens` du tour.
-			if (inputTokens > 0) {
-				host.trackContextForActiveTab(inputTokens);
-				host.post({ kind: 'context', tokensUsed: inputTokens });
 			}
 			return;
 		}
@@ -422,10 +413,6 @@ export function dispatchAgentEvent(host: IDroxChatAgentEventHost, params: unknow
 			const before = Number(ev.tokens_before ?? ev.tokensBefore ?? 0);
 			const after = Number(ev.tokens_after ?? ev.tokensAfter ?? 0);
 			const removed = Number(ev.messages_removed ?? ev.messagesRemoved ?? 0);
-			if (after > 0) {
-				host.trackContextForActiveTab(after);
-				host.post({ kind: 'context', tokensUsed: after });
-			}
 			const usage = (ev.usage ?? undefined) as Record<string, unknown> | undefined;
 			if (usage) {
 				const inputTokens = Number(usage.input_tokens ?? usage.inputTokens ?? 0);

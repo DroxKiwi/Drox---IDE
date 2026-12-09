@@ -80,7 +80,9 @@ use super::super::super::situation::{
     rotating_file_read_should_nudge, should_stub_repeated_file_read, task_outcome_telemetry,
     upsert_situation_card,
 };
-use super::super::super::prepare_turn::estimate_request_load;
+use super::super::super::prepare_turn::{
+    calibrated_used, estimate_request_load, update_token_ratio,
+};
 use super::super::super::todo_text_salvage::salvage_inline_todo_write;
 
 impl Agent {
@@ -131,12 +133,15 @@ impl Agent {
             st.tool_specs.clone()
         };
 
+        let mut request_tokens = 0usize;
         if let Some(policy) = self.config.context.as_ref() {
             let load = estimate_request_load(policy, &transport, &turn_tools, None);
-            let parent_tokens = load.request_tokens;
-            if parent_tokens > 0
+            request_tokens = load.request_tokens;
+            let used = calibrated_used(request_tokens, st.last_token_ratio);
+            let max = policy.budget().window_size;
+            if used > 0
                 && tx
-                    .send(Ok(AgentEvent::ContextUsage { parent_tokens }))
+                    .send(Ok(AgentEvent::ContextUsage { used, max }))
                     .await
                     .is_err()
             {
@@ -219,6 +224,11 @@ impl Agent {
 
         if outcome.usage.input_tokens > 0 {
             st.last_turn_input_tokens = outcome.usage.input_tokens as usize;
+            st.last_token_ratio = update_token_ratio(
+                st.last_token_ratio,
+                request_tokens,
+                st.last_turn_input_tokens,
+            );
         }
         if (outcome.usage.input_tokens > 0 || outcome.usage.output_tokens > 0)
             && tx
@@ -229,6 +239,19 @@ impl Agent {
                 .is_err()
         {
             return LlmStep::Stop;
+        }
+        if let Some(policy) = self.config.context.as_ref() {
+            if st.last_turn_input_tokens > 0 {
+                let used = st.last_turn_input_tokens;
+                let max = policy.budget().window_size;
+                if tx
+                    .send(Ok(AgentEvent::ContextUsage { used, max }))
+                    .await
+                    .is_err()
+                {
+                    return LlmStep::Stop;
+                }
+            }
         }
 
         if self.config.run_capture {

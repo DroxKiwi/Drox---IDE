@@ -346,6 +346,7 @@ impl Agent {
             deferred_pre_tool_loop: None,
             round_tool_outputs: String::new(),
             last_turn_input_tokens: 0,
+            last_token_ratio: 1.0,
             context_overflow_retry_used: false,
             ephemeral_instructions: Vec::new(),
             instruction_delta: super::super::instruction_delta::InstructionDelta::new(),

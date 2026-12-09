@@ -1628,7 +1628,7 @@ export class DroxChatViewProvider implements vscode.WebviewViewProvider {
             return;
           }
           if (kind === "context_usage") {
-            const tokens = Number(ev.parent_tokens ?? 0);
+            const tokens = Number(ev.used ?? ev.parent_tokens ?? 0);
             if (tokens > 0) {
               this.post("context", { tokensUsed: tokens });
             }
@@ -1638,7 +1638,6 @@ export class DroxChatViewProvider implements vscode.WebviewViewProvider {
             const freed = Number(ev.tokens_freed ?? 0);
             const snipped = Number(ev.blocks_snipped ?? 0);
             const after = Number(ev.tokens_used_after ?? 0);
-            this.post("context", { tokensUsed: after });
             this.post("append", {
               role: "system",
               text: `[contexte] snip: ~${freed} jetons libérés, ${snipped} blocs, ~${after} jetons après`,
@@ -1649,7 +1648,6 @@ export class DroxChatViewProvider implements vscode.WebviewViewProvider {
             const before = Number(ev.tokens_before ?? 0);
             const after = Number(ev.tokens_after ?? 0);
             const removed = Number(ev.messages_removed ?? 0);
-            this.post("context", { tokensUsed: after });
             const usage = (ev.usage ?? undefined) as
               | Record<string, unknown>
               | undefined;

@@ -12,8 +12,8 @@ export interface IDroxChatUiStatsSnapshot {
 	readonly totalIn: number;
 	readonly totalOut: number;
 	readonly ctx: number;
-	/** 1.6.0 G-1 — source du compteur ctx affiché. */
-	readonly ctxSource: 'estimate' | 'provider' | 'unknown';
+	/** Fenêtre `num_ctx` du dernier event jauge ; 0 = fallback settings. */
+	readonly ctxMax: number;
 }
 
 export function formatDroxCycleElapsed(ms: number): string {
@@ -28,17 +28,21 @@ export function formatDroxCycleElapsed(ms: number): string {
 export function formatDroxContextUsageStatFromConfig(
 	usedTokens: number,
 	numCtx: unknown,
-	ctxSource: IDroxChatUiStatsSnapshot['ctxSource'] = 'unknown',
 ): string {
 	const max = clampDroxNumCtx(
 		typeof numCtx === 'number' && Number.isFinite(numCtx) ? numCtx : DROX_DEFAULT_NUM_CTX,
 	);
-	const base = formatDroxContextUsageStat(usedTokens, max);
-	if (ctxSource === 'estimate') {
-		return `${base} estim.`;
+	return formatDroxContextUsageStat(usedTokens, max);
+}
+
+export function readDroxContextGauge(ev: Record<string, unknown>): { used: number; max: number } | undefined {
+	const used = Number(ev.used ?? ev.parent_tokens ?? ev.parentTokens ?? 0);
+	const max = Number(ev.max ?? 0);
+	if (!Number.isFinite(used) || used <= 0) {
+		return undefined;
 	}
-	if (ctxSource === 'provider') {
-		return `${base} provider`;
-	}
-	return base;
+	return {
+		used,
+		max: Number.isFinite(max) && max > 0 ? max : 0,
+	};
 }

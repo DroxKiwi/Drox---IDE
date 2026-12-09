@@ -39,7 +39,7 @@ impl EngineRuntime {
             format!("  session : {}", self.session_id()),
             format!("  entrée cumulée (↑) : {}", stats.total_in),
             format!("  sortie cumulée (↓) : {}", stats.total_out),
-            format!("  dernier ctx (provider) : {}", stats.ctx),
+            format!("  dernier ctx : {}", stats.ctx),
             ctx_est,
             "  coût $ : N/A (LLM local — pas de facturation cloud)".into(),
             "Astuce : les cumuls se mettent à jour après chaque tour agent.".into(),
@@ -55,33 +55,21 @@ async fn update_session_ui_stats(path: &Utf8Path, ev: &AgentEvent) -> Result<(),
             if usage.input_tokens > 0 || usage.output_tokens > 0 {
                 s.total_in = s.total_in.saturating_add(u64::from(usage.input_tokens));
                 s.total_out = s.total_out.saturating_add(u64::from(usage.output_tokens));
-                if usage.input_tokens > 0 {
-                    s.ctx = usage.input_tokens;
-                }
                 dirty = true;
             }
         }
-        AgentEvent::ContextUsage { parent_tokens } => {
-            s.ctx = usize_to_u32(*parent_tokens);
+        AgentEvent::ContextUsage { used, .. } => {
+            s.ctx = usize_to_u32(*used);
             dirty = true;
         }
-        AgentEvent::ContextSnip { tokens_used_after, .. } => {
-            s.ctx = usize_to_u32(*tokens_used_after);
-            dirty = true;
-        }
-        AgentEvent::ContextCompacted {
-            tokens_after,
-            usage,
-            ..
-        } => {
-            s.ctx = usize_to_u32(*tokens_after);
+        AgentEvent::ContextCompacted { usage, .. } => {
             if let Some(u) = usage {
                 if u.input_tokens > 0 || u.output_tokens > 0 {
                     s.total_in = s.total_in.saturating_add(u64::from(u.input_tokens));
                     s.total_out = s.total_out.saturating_add(u64::from(u.output_tokens));
+                    dirty = true;
                 }
             }
-            dirty = true;
         }
         _ => {}
     }

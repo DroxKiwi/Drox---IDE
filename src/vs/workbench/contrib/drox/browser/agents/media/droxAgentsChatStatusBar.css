@@ -49,6 +49,57 @@
 	flex: 0 1 auto;
 }
 
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-clickable {
+	cursor: pointer;
+	border-radius: 4px;
+	padding: 1px 4px;
+	margin: -1px -4px;
+}
+
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-clickable:hover,
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-clickable:focus-visible {
+	background: var(--vscode-toolbar-hoverBackground);
+	outline: 1px dashed var(--vscode-toolbar-hoverOutline, transparent);
+	outline-offset: -1px;
+}
+
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-busy {
+	opacity: 0.65;
+	pointer-events: none;
+}
+
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx-pie {
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	box-sizing: border-box;
+	flex-shrink: 0;
+	border: 1px solid var(--vscode-descriptionForeground);
+	background: conic-gradient(
+		from -90deg,
+		var(--vscode-foreground) calc(var(--drox-ctx-pct, 0) * 1%),
+		transparent 0
+	);
+}
+
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.ctx-warn .stat-ctx-pie {
+	border-color: var(--vscode-editorWarning-foreground);
+	background: conic-gradient(
+		from -90deg,
+		var(--vscode-editorWarning-foreground) calc(var(--drox-ctx-pct, 0) * 1%),
+		transparent 0
+	);
+}
+
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.ctx-error .stat-ctx-pie {
+	border-color: var(--vscode-editorError-foreground);
+	background: conic-gradient(
+		from -90deg,
+		var(--vscode-editorError-foreground) calc(var(--drox-ctx-pct, 0) * 1%),
+		transparent 0
+	);
+}
+
 .agent-sessions-workbench .drox-agents-chat-status .stat-ctx strong {
 	font-variant-numeric: tabular-nums;
 }

@@ -26,4 +26,6 @@ export interface IDroxSlashCommandService {
 	readonly _serviceBrand: undefined;
 
 	handleSlash(ctx: IDroxSlashCommandContext, command: string, args: string): Promise<void>;
+	/** Même pipeline que `/compact` (`session.compact`). */
+	compactCurrentSession(ctx: IDroxSlashCommandContext): Promise<void>;
 }

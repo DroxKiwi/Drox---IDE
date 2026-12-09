@@ -9,11 +9,16 @@ import {
 	DROX_NUM_CTX_CHOICES,
 	DROX_NUM_CTX_MAX,
 	DROX_NUM_CTX_MIN,
+	droxContextFillPercent,
 	formatDroxContextUsageStat,
 	formatDroxNumCtxLabel,
 	isDroxNumCtxPreset,
 	normalizeDroxNumCtx,
 } from '../../common/droxNumCtx.js';
+import {
+	formatDroxContextUsageStatFromConfig,
+	readDroxContextGauge,
+} from '../../common/droxChatUiStatsFormat.js';
 
 suite('droxNumCtx', () => {
 	test('formatDroxNumCtxLabel', () => {
@@ -27,6 +32,12 @@ suite('droxNumCtx', () => {
 		assert.strictEqual(formatDroxContextUsageStat(14_336, 32_768), '14k / 32k (44%)');
 		assert.strictEqual(formatDroxContextUsageStat(0, 32_768), '0 / 32k (0%)');
 		assert.strictEqual(formatDroxContextUsageStat(32_768, 32_768), '32k / 32k (100%)');
+	});
+
+	test('droxContextFillPercent clamps to 100', () => {
+		assert.strictEqual(droxContextFillPercent(0, 32_768), 0);
+		assert.strictEqual(Math.round(droxContextFillPercent(16_384, 32_768)), 50);
+		assert.strictEqual(droxContextFillPercent(40_000, 32_768), 100);
 	});
 
 	test('isDroxNumCtxPreset', () => {
@@ -47,5 +58,15 @@ suite('droxNumCtx', () => {
 		}
 		assert.strictEqual(normalizeDroxNumCtx(20_000), 16_384);
 		assert.strictEqual(normalizeDroxNumCtx(200_000), 262_144);
+	});
+
+	test('formatDroxContextUsageStatFromConfig has no source suffix', () => {
+		assert.strictEqual(formatDroxContextUsageStatFromConfig(14_336, 32_768), '14k / 32k (44%)');
+	});
+
+	test('readDroxContextGauge prefers used/max', () => {
+		assert.deepStrictEqual(readDroxContextGauge({ used: 1000, max: 32_768 }), { used: 1000, max: 32_768 });
+		assert.deepStrictEqual(readDroxContextGauge({ parent_tokens: 500 }), { used: 500, max: 0 });
+		assert.strictEqual(readDroxContextGauge({ used: 0 }), undefined);
 	});
 });

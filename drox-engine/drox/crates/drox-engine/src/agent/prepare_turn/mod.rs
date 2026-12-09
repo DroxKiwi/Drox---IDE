@@ -60,6 +60,29 @@ fn decision_budget_for_cap(base: &ContextBudget, adjusted_effective_cap: usize) 
     )
 }
 
+/// Ratio provider / estimateur, borné comme le facteur d'underestimate.
+#[must_use]
+pub fn update_token_ratio(previous: f64, estimate: usize, provider: usize) -> f64 {
+    if estimate == 0 || provider == 0 || !previous.is_finite() {
+        return if previous.is_finite() && previous > 0.0 {
+            previous
+        } else {
+            1.0
+        };
+    }
+    let ratio = provider as f64 / estimate as f64;
+    ratio.clamp(1.0 / MAX_INPUT_UNDERESTIMATE_FACTOR as f64, MAX_INPUT_UNDERESTIMATE_FACTOR as f64)
+}
+
+/// Estimation affichable : `request_tokens` × dernier ratio provider/estimate.
+#[must_use]
+pub fn calibrated_used(request_tokens: usize, token_ratio: f64) -> usize {
+    if !token_ratio.is_finite() || token_ratio <= 0.0 {
+        return request_tokens;
+    }
+    (request_tokens as f64 * token_ratio).round() as usize
+}
+
 /// Charge complète pour décisions snip / compaction (seuils 90 % / 97 % sur `request_tokens`).
 #[must_use]
 pub fn load_turn_context(
@@ -101,6 +124,21 @@ mod tests {
     fn adjusted_cap_divides_by_factor() {
         let cap = adjusted_effective_cap(36_000, 10_000, 40_000);
         assert_eq!(cap, 9_000);
+    }
+
+    #[test]
+    fn calibrated_used_scales_estimate() {
+        assert_eq!(calibrated_used(10_000, 1.0), 10_000);
+        assert_eq!(calibrated_used(10_000, 2.0), 20_000);
+        assert_eq!(calibrated_used(10_000, 0.0), 10_000);
+    }
+
+    #[test]
+    fn update_token_ratio_clamps_to_underestimate_factor() {
+        assert_eq!(update_token_ratio(1.0, 10_000, 50_000), 4.0);
+        assert_eq!(update_token_ratio(1.0, 10_000, 1_000), 0.25);
+        assert_eq!(update_token_ratio(1.0, 10_000, 20_000), 2.0);
+        assert_eq!(update_token_ratio(1.5, 0, 20_000), 1.5);
     }
 
     #[test]
