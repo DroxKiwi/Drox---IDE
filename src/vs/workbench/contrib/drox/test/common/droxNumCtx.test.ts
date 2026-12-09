@@ -75,7 +75,7 @@ suite('droxNumCtx', () => {
 	test('lastContextGaugeFromUiReplay keeps the latest context line', () => {
 		assert.deepStrictEqual(lastContextGaugeFromUiReplay([
 			{ kind: 'context', tokensUsed: 1000, ctxMax: 8192 },
-			{ kind: 'append', text: 'x' },
+			{ kind: 'append' },
 			{ kind: 'context', tokensUsed: 4000, ctxMax: 32768 },
 		]), { used: 4000, max: 32768 });
 		assert.strictEqual(lastContextGaugeFromUiReplay([{ kind: 'append' }]), undefined);

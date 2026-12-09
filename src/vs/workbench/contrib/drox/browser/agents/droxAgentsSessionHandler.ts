@@ -51,7 +51,6 @@ import { extractAgentNotificationRunId } from '../droxChatAgentEvents.js';
 import { parseDroxAgentsModelIdentifier } from '../../common/droxAgentsModels.js';
 import { IDroxSessionService } from '../../common/droxSessionService.js';
 import { lastContextGaugeFromUiReplay } from '../../common/droxChatUiStatsFormat.js';
-import { parseDroxSessionUiStats } from '../../common/droxSession.js';
 import { isListableDroxSessionId } from '../../common/droxSession.js';
 import { IDroxAttachmentsService } from '../../common/droxAttachmentsService.js';
 import { IDroxAgentRunImage } from '../../common/droxAttachments.js';
