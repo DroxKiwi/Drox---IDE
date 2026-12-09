@@ -24,6 +24,7 @@ import { DroxChatTabsManager } from './droxChatTabsManager.js';
 import { IDroxRunRevertService } from '../../common/droxRunRevertService.js';
 import { IDroxRunSettingsService } from '../../common/droxRunSettingsService.js';
 import { handleDroxFileMutationAfterToolFinish, IDroxChatFileActionsHost } from './droxChatFileActions.js';
+import { captureFileMutationBeforeFromArgs } from '../../common/droxFileChangeProgress.js';
 import { IHostService } from '../../../../services/host/browser/host.js';
 import { IFileService } from '../../../../../platform/files/common/files.js';
 import { localize } from '../../../../../nls.js';
@@ -85,6 +86,13 @@ export function createDroxChatAgentEventHost(
 		clearPendingTools: () => host.clearPendingTools(),
 		handleFileMutationAfterToolFinish: (pendingName, output, isError, toolId, pendingArgs) =>
 			handleDroxFileMutationAfterToolFinish(host, deps, pendingName, output, isError, toolId, pendingArgs),
+		captureFileMutationBefore: (args) => {
+			void captureFileMutationBeforeFromArgs(
+				{ fileService: deps.fileService, runRevertService: deps.runRevertService },
+				host.workspaceRoot(),
+				args,
+			);
+		},
 		getWorkspaceUri: () => host.workspaceUri(),
 		ingestContextChunkSummary: (wsUri: URI, summary: Record<string, unknown>) => {
 			void deps.longMemoryService.ingestContextChunkSummary(wsUri, summary);

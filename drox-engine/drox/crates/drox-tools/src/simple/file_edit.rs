@@ -147,6 +147,7 @@ impl Tool for FileEditTool {
                 "path": resolved.as_str(),
                 "edits_applied": args.edits.len(),
                 "diff": diff,
+                "before_content": original,
             }))
         } else {
             Ok(json!({

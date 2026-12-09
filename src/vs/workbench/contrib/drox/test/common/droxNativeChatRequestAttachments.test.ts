@@ -68,6 +68,20 @@ suite('droxNativeChatRequestAttachments', () => {
 		assert.strictEqual(payloads[1]!.uri, dirUri.toString());
 	});
 
+	test('extractFileReferencePayloads reads URI from a ranged file location', () => {
+		const fileUri = URI.file('/ws/app.ts');
+		const payloads = extractFileReferencePayloads({
+			variables: [{
+				id: 'sel',
+				name: 'app.ts',
+				kind: 'file',
+				value: { uri: fileUri, range: { startLineNumber: 3, startColumn: 1, endLineNumber: 8, endColumn: 1 } },
+			}],
+		});
+		assert.strictEqual(payloads.length, 1);
+		assert.strictEqual(payloads[0]!.uri, fileUri.toString());
+	});
+
 	test('prepareDroxNativeChatRunPrompt appends file reference block', async () => {
 		const fileService = new FileService(new NullLogService());
 		fileService.registerProvider(Schemas.file, new InMemoryFileSystemProvider());

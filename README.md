@@ -6,11 +6,11 @@
 
 Site du projet : [drox.kdds.fr](https://drox.kdds.fr).
 
-Éditeur de code avec un agent IA **open source**. Version stable **1.6.14**. Extensions, terminal, Git, LSP, et un moteur agent en Rust qui tourne **chez toi**.
+Éditeur de code avec un agent IA **open source**. Version stable **1.6.15**. Extensions, terminal, Git, LSP, et un moteur agent en Rust qui tourne **chez toi**.
 
-Notes de la mise à jour en cours : [**latest.md**](docs/releases-notes/latest.md).
+Notes de cette version : [**latest.md**](docs/releases-notes/latest.md).
 
-Installeurs Windows et Linux : [**télécharger la 1.6.14**](https://github.com/DroxKiwi/Drox---IDE/releases/latest).
+Installeurs Windows et Linux : [**télécharger la 1.6.15**](https://github.com/DroxKiwi/Drox---IDE/releases/latest).
 
 La même installation en ligne de commande. Le script prend la release marquée Latest et remplace une installation déjà présente.
 

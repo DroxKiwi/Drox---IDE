@@ -13,9 +13,14 @@ import { IModelService } from '../../../../../../editor/common/services/model.js
 import { IHoverService } from '../../../../../../platform/hover/browser/hover.js';
 import { ILabelService } from '../../../../../../platform/label/common/label.js';
 import { IOpenEditorOptions } from '../../../../../../platform/editor/browser/editor.js';
+import { URI } from '../../../../../../base/common/uri.js';
+import { ITextEditorSelection } from '../../../../../../platform/editor/common/editor.js';
+import { IFileService } from '../../../../../../platform/files/common/files.js';
 import { IEditorService, SIDE_GROUP } from '../../../../../services/editor/common/editorService.js';
 import { IChatExternalEdit } from '../../../common/chatService/chatService.js';
-import { IEditSessionDiffStats } from '../../../common/editing/chatEditingService.js';
+import { IChatEditingService, IEditSessionDiffStats } from '../../../common/editing/chatEditingService.js';
+import { shouldSelectOnOpenFile } from '../../../../drox/common/droxKeepPending.js';
+import { keptEditLineRangeInCurrent, changedLineRange } from '../../../../drox/common/droxFileChange.js';
 import { IChatRendererContent } from '../../../common/model/chatViewModel.js';
 import { ChatTreeItem } from '../../chat.js';
 import { ChatEditPillElement } from './chatEditPillElement.js';
@@ -59,6 +64,8 @@ export class ChatExternalEditContentPart extends ChatEditPillElement implements 
 		@ILanguageService languageService: ILanguageService,
 		@IHoverService hoverService: IHoverService,
 		@IEditorService private readonly editorService: IEditorService,
+		@IFileService private readonly fileService: IFileService,
+		@IChatEditingService private readonly chatEditingService: IChatEditingService,
 	) {
 		super(labelService, modelService, languageService, hoverService);
 
@@ -110,11 +117,26 @@ export class ChatExternalEditContentPart extends ChatEditPillElement implements 
 			return;
 		}
 		if (this.edit.editKind !== 'delete') {
-			this.editorService.openEditor({
-				resource: this.edit.uri,
-				options: { ...options, pinned: true },
-			}, group);
+			void this.openWorkspaceFileWithChangedSelection(options, group);
 		}
+	}
+
+	private async openWorkspaceFileWithChangedSelection(
+		options: IOpenEditorOptions['editorOptions'],
+		group: typeof SIDE_GROUP | undefined,
+	): Promise<void> {
+		const applySelection = shouldSelectOnOpenFile(this.chatEditingService, this.edit.uri, this.edit.undoStopId);
+		const selection = applySelection
+			? await selectionFromBeforeAfterUris(
+				this.fileService,
+				this.edit.beforeContentUri,
+				this.edit.uri,
+			)
+			: undefined;
+		await this.editorService.openEditor({
+			resource: this.edit.uri,
+			options: { ...options, pinned: true, ...(selection ? { selection } : {}) },
+		}, group);
 	}
 
 	hasSameContent(other: IChatRendererContent, _followingContent: IChatRendererContent[], _element: ChatTreeItem): boolean {
@@ -140,6 +162,42 @@ function describeEdit(edit: IChatExternalEdit): { icon: ThemeIcon; label: string
 			return { icon: Codicon.check, label: localize('chat.externalEdit.renamed', 'Renamed') };
 		case 'edit':
 			return { icon: Codicon.check, label: localize('chat.codeblock.edited', 'Edited') };
+	}
+}
+
+async function selectionFromBeforeAfterUris(
+	fileService: IFileService,
+	beforeUri: URI | undefined,
+	afterUri: URI,
+): Promise<ITextEditorSelection | undefined> {
+	try {
+		if (!(await fileService.exists(afterUri))) {
+			return undefined;
+		}
+		const after = (await fileService.readFile(afterUri)).value.toString();
+		const before = beforeUri && await fileService.exists(beforeUri)
+			? (await fileService.readFile(beforeUri)).value.toString()
+			: '';
+		const afterThenUri = beforeUri?.path.endsWith('.before')
+			? beforeUri.with({ path: beforeUri.path.replace(/\.before$/, '.after') })
+			: undefined;
+		const afterThen = afterThenUri && await fileService.exists(afterThenUri)
+			? (await fileService.readFile(afterThenUri)).value.toString()
+			: undefined;
+		const range = afterThen !== undefined
+			? keptEditLineRangeInCurrent(before, afterThen, after)
+			: changedLineRange(before, after);
+		if (!range) {
+			return undefined;
+		}
+		return {
+			startLineNumber: range.startLine,
+			startColumn: 1,
+			endLineNumber: range.endLine,
+			endColumn: 1073741824,
+		};
+	} catch {
+		return undefined;
 	}
 }
 

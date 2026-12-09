@@ -22,6 +22,7 @@ import {
 import { extractTodosFromToolOutput, isTodoWriteOutput } from '../../common/droxTodoExtract.js';
 import { isFileMutationToolName } from '../../common/droxFileMutation.js';
 import {
+	captureFileMutationBeforeFromArgs,
 	fileChangeResolutionToChatProgress,
 	resolveDroxFileChangeAfterToolFinish,
 } from '../../common/droxFileChangeProgress.js';
@@ -36,6 +37,7 @@ import { isDroxThinkingRoute } from '../../common/droxPhaseRoute.js';
 import { asFileChangeHostMessage } from '../../common/droxFileChange.js';
 import { DroxHostToWebviewMessage } from '../droxChatBridge.js';
 import { extractAgentNotificationRunId } from '../droxChatAgentEvents.js';
+import { readDroxContextGauge } from '../../common/droxChatUiStatsFormat.js';
 
 const SKIP_TOOL_UI = new Set(['scope_defer', 'delegate_executor']);
 
@@ -170,6 +172,7 @@ export function createDroxAgentsChatSink(
 	let answerText = '';
 	let runEnded = false;
 	const pendingTools = new Map<string, IPendingTool>();
+	const pendingBeforeCaptures = new Map<string, Promise<void>>();
 	/** Child Explore tools → parent `task` toolCallId. */
 	const nestedChildParents = new Map<string, string>();
 	/** Accumulated Explore thinking notes per parent `task` id. */
@@ -510,6 +513,8 @@ export function createDroxAgentsChatSink(
 			return;
 		}
 		void (async () => {
+			await pendingBeforeCaptures.get(id);
+			pendingBeforeCaptures.delete(id);
 			const resolution = await resolveDroxFileChangeAfterToolFinish(
 				{ fileService: context.fileService!, runRevertService: context.runRevertService! },
 				{
@@ -715,6 +720,13 @@ export function createDroxAgentsChatSink(
 					if (id) {
 						pendingTools.set(id, { name, args });
 					}
+					if (isFileMutationToolName(name) && context?.fileService && context.runRevertService && id) {
+						pendingBeforeCaptures.set(id, captureFileMutationBeforeFromArgs(
+							{ fileService: context.fileService, runRevertService: context.runRevertService },
+							context.workspaceRoot,
+							args,
+						));
+					}
 					pushToolStart(id, name, args);
 					return;
 				}
@@ -765,6 +777,13 @@ export function createDroxAgentsChatSink(
 					pendingTools.delete(id);
 					nestedChildNotes.delete(id);
 					pushToolFinish(id, pending?.name, output, isError, pending?.args);
+					return;
+				}
+				case 'context_usage': {
+					const gauge = readDroxContextGauge(ev);
+					if (gauge) {
+						recordWire({ kind: 'context', tokensUsed: gauge.used, ctxMax: gauge.max || undefined });
+					}
 					return;
 				}
 				default:

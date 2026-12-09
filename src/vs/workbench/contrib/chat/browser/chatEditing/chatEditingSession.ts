@@ -16,6 +16,7 @@ import { derived, IObservable, IReader, ITransaction, observableValue, transacti
 import { isEqual } from '../../../../../base/common/resources.js';
 import { hasKey, Mutable } from '../../../../../base/common/types.js';
 import { URI } from '../../../../../base/common/uri.js';
+import { getCodeEditor } from '../../../../../editor/browser/editorBrowser.js';
 import { IBulkEditService } from '../../../../../editor/browser/services/bulkEditService.js';
 import { Range } from '../../../../../editor/common/core/range.js';
 import { TextEdit } from '../../../../../editor/common/languages.js';
@@ -31,6 +32,7 @@ import { IFileService } from '../../../../../platform/files/common/files.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { ILogService } from '../../../../../platform/log/common/log.js';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
+import { EditorResourceAccessor, SideBySideEditor } from '../../../../common/editor.js';
 import { DiffEditorInput } from '../../../../common/editor/diffEditorInput.js';
 import { IEditorGroupsService } from '../../../../services/editor/common/editorGroupsService.js';
 import { IEditorService } from '../../../../services/editor/common/editorService.js';
@@ -688,19 +690,82 @@ export class ChatEditingSession extends Disposable implements IChatEditingSessio
 		}
 
 		const telemetryInfo = this._getTelemetryInfoForModel(responseModel);
-		const entry = await this._getOrCreateModifiedFileEntry(edit.uri, NotExistBehavior.Create, telemetryInfo, initialContent);
+		const entry = await this._getOrCreateModifiedFileEntry(edit.uri, NotExistBehavior.Create, telemetryInfo, initialContent || undefined);
 		if (!entry) {
 			return;
 		}
 
-		entry.initialContent = initialContent;
-		await entry.resetEditTrackerToInitialContent();
+		const requestId = responseModel.requestId;
+		const pendingRequest = entry.pendingKeepRequestId;
+		if (
+			entry.state.get() === ModifiedFileEntryState.Modified
+			&& pendingRequest
+			&& pendingRequest !== requestId
+		) {
+			await entry.accept();
+		}
+		const mergingSameRun = entry.state.get() === ModifiedFileEntryState.Modified
+			&& entry.pendingKeepRequestId === requestId;
+
+		let afterContent = '';
+		const afterUri = edit.afterContentUri ?? edit.uri;
+		try {
+			afterContent = (await this._fileService.readFile(afterUri)).value.toString();
+		} catch {
+			afterContent = this._getCurrentTextOrNotebookSnapshot(entry) ?? '';
+		}
+
+		const baseline = mergingSameRun ? entry.initialContent : initialContent;
+		const missingBefore = !mergingSameRun && edit.editKind === 'edit' && (!baseline || baseline === afterContent);
+		if (missingBefore) {
+			await entry.applyCompletedExternalSnapshots(afterContent, afterContent);
+			await entry.accept();
+			return;
+		}
+
+		if (!mergingSameRun) {
+			entry.initialContent = baseline;
+		}
 		await this._acceptStreamingEditsStart(responseModel, undoStopId, edit.uri);
-		await entry.revertToDisk();
-		const afterSnapshot = this._getCurrentTextOrNotebookSnapshot(entry) ?? '';
-		const edits = await entry.computeEditsFromSnapshots(initialContent, afterSnapshot);
+		await entry.applyCompletedExternalSnapshots(baseline, afterContent);
+		const edits = await entry.computeEditsFromSnapshots(baseline, afterContent);
 		this._recordEditOperations(entry, edit.uri, edits, responseModel);
-		await entry.acceptStreamingEditsEnd();
+		const identical = baseline === afterContent;
+		await entry.acceptStreamingEditsEnd(identical);
+		if (!identical) {
+			entry.notePendingKeep(undoStopId, requestId);
+			entry.enableReviewModeUntilSettled();
+			this._collapseEditorSelection(edit.uri);
+			this._attachKeepEditorIntegration(edit.uri, entry);
+		}
+	}
+
+	private _attachKeepEditorIntegration(uri: URI, entry: AbstractChatEditingModifiedFileEntry): void {
+		for (const pane of this._editorService.visibleEditorPanes) {
+			const paneUri = EditorResourceAccessor.getOriginalUri(pane.input, { supportSideBySide: SideBySideEditor.PRIMARY });
+			if (paneUri && isEqual(paneUri, uri)) {
+				entry.getEditorIntegration(pane);
+			}
+		}
+	}
+
+	/** Pending Keep uses hunk decorations, not a Monaco selection. */
+	private _collapseEditorSelection(uri: URI): void {
+		for (const pane of this._editorService.visibleEditorPanes) {
+			const codeEditor = getCodeEditor(pane.getControl());
+			const model = codeEditor?.getModel();
+			if (!codeEditor || !model || !isEqual(model.uri, uri)) {
+				continue;
+			}
+			const pos = codeEditor.getPosition() ?? model.getPositionAt(0);
+			codeEditor.setPosition(pos);
+			codeEditor.setSelection({
+				startLineNumber: pos.lineNumber,
+				startColumn: pos.column,
+				endLineNumber: pos.lineNumber,
+				endColumn: pos.column,
+			});
+		}
 	}
 
 	async startExternalEdits(responseModel: IChatResponseModel, operationId: number, resources: URI[], undoStopId: string, contentFor?: URI[]): Promise<IChatProgress[]> {

@@ -18,7 +18,9 @@ import {
 import {
 	formatDroxContextUsageStatFromConfig,
 	readDroxContextGauge,
+	lastContextGaugeFromUiReplay,
 } from '../../common/droxChatUiStatsFormat.js';
+import { parseDroxSessionUiStats } from '../../common/droxSession.js';
 
 suite('droxNumCtx', () => {
 	test('formatDroxNumCtxLabel', () => {
@@ -68,5 +70,22 @@ suite('droxNumCtx', () => {
 		assert.deepStrictEqual(readDroxContextGauge({ used: 1000, max: 32_768 }), { used: 1000, max: 32_768 });
 		assert.deepStrictEqual(readDroxContextGauge({ parent_tokens: 500 }), { used: 500, max: 0 });
 		assert.strictEqual(readDroxContextGauge({ used: 0 }), undefined);
+	});
+
+	test('lastContextGaugeFromUiReplay keeps the latest context line', () => {
+		assert.deepStrictEqual(lastContextGaugeFromUiReplay([
+			{ kind: 'context', tokensUsed: 1000, ctxMax: 8192 },
+			{ kind: 'append', text: 'x' },
+			{ kind: 'context', tokensUsed: 4000, ctxMax: 32768 },
+		]), { used: 4000, max: 32768 });
+		assert.strictEqual(lastContextGaugeFromUiReplay([{ kind: 'append' }]), undefined);
+	});
+
+	test('parseDroxSessionUiStats reads the engine file', () => {
+		assert.deepStrictEqual(parseDroxSessionUiStats('{"totalIn":10,"totalOut":2,"ctx":14000}'), {
+			totalIn: 10,
+			totalOut: 2,
+			ctx: 14000,
+		});
 	});
 });

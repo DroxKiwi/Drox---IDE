@@ -261,16 +261,6 @@ pub(super) async fn build_agent_setup(
     )
     .await
     .map_err(|e| RpcError::new(ENGINE_ERROR, format!("workspace_map: {e}")))?;
-    if let Some(block) = workspace_map.format_for_prompt() {
-        tracing::debug!(
-            marker = "c3.blob_a_index",
-            kind = "workspace_map",
-            chars = block.len(),
-            "dogfood: blob A workspace map index (not node dump)"
-        );
-        base_system.push_str("\n\n");
-        base_system.push_str(&block);
-    }
     let base_system = Some(base_system);
     let mut system_merged = base_system;
     let _ = crate::language::from_env();
@@ -320,14 +310,6 @@ pub(super) async fn build_agent_setup(
 
     if let Some(prompt) = system_merged.as_mut() {
         *prompt = omit_disabled_tool_docs(prompt, &disabled_tools);
-        let exposed = ["bash", "file_write", "file_edit"]
-            .into_iter()
-            .filter(|n| !disabled_tools.iter().any(|d| d == n));
-        let guidance = crate::prompts::render_tool_guidance(exposed);
-        if !guidance.is_empty() {
-            prompt.push_str("\n\n");
-            prompt.push_str(&guidance);
-        }
     }
     if let Some(notice) = format_disabled_tools_notice(&disabled_tools) {
         match &mut system_merged {
@@ -504,13 +486,7 @@ pub(super) async fn build_agent_setup(
         work_plan_frame: params.work_plan_frame.unwrap_or(false),
         analysis_frame: params.analysis_frame.unwrap_or(false),
         doc_ingestion_frame: params.doc_ingestion_frame.unwrap_or(false),
-        session_intent_preclassified: params.session_intent_preclassified.unwrap_or_else(|| {
-            // Override RPC / resume → pas d'ask. Sinon classif moteur (hors fork VS Code inclus).
-            params.work_plan_frame.is_some()
-                || params.analysis_frame.is_some()
-                || params.doc_ingestion_frame.is_some()
-                || params.skip_user_turn.unwrap_or(false)
-        }),
+        session_intent_preclassified: params.session_intent_preclassified.unwrap_or(true),
         explore_execution: false,
         engine_profile: drox_engine::EngineProfile::CloudFull.id().to_string(),
         history_probe: params.history_probe.unwrap_or(false),

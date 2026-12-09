@@ -41,7 +41,7 @@ interface IMultiDiffEntryDelegate {
  */
 export class ChatEditingDeletedFileEntry extends AbstractChatEditingModifiedFileEntry implements IModifiedFileEntry {
 
-	readonly initialContent: string;
+	initialContent: string;
 
 	/**
 	 * The original content before deletion, stored for diff display and potential restoration.
@@ -263,6 +263,8 @@ export class ChatEditingDeletedFileEntry extends AbstractChatEditingModifiedFile
 			dispose: () => { }
 		};
 	}
+
+	async applyCompletedExternalSnapshots(_beforeSnapshot: string, _afterSnapshot: string): Promise<void> { }
 
 	async computeEditsFromSnapshots(_beforeSnapshot: string, _afterSnapshot: string): Promise<(TextEdit | ICellEditOperation)[]> {
 		// For deleted files, we don't compute incremental edits

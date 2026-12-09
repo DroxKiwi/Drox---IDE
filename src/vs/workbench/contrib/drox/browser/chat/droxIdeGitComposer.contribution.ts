@@ -153,7 +153,7 @@ class DroxIdeGitComposerContribution extends Disposable implements IWorkbenchCon
 	private readonly _activityBadge = this._register(new MutableDisposable());
 	private _refreshGeneration = 0;
 	private _lastDirtyPathKeys: ReadonlySet<string> | undefined;
-	private _watchedWorkspacePath: string | undefined;
+	private _watchedGitRootsKey: string | undefined;
 	private readonly _gitRepoStores = this._register(new DisposableStore());
 
 	constructor(
@@ -195,7 +195,7 @@ class DroxIdeGitComposerContribution extends Disposable implements IWorkbenchCon
 		this._register(this.panelService.onDidChange(() => void this._refresh()));
 		this._register(this.uiState.onDidRequestRefresh(() => void this._refresh()));
 		this._register(this.workspaceContextService.onDidChangeWorkspaceFolders(() => {
-			this._watchedWorkspacePath = undefined;
+			this._watchedGitRootsKey = undefined;
 			void this._refresh();
 		}));
 		this._register(this.storageService.onDidChangeValue(StorageScope.PROFILE, DROX_WORKSPACE_SESSION_RECENCY_STORAGE_KEY, this._store)(() => {
@@ -211,13 +211,14 @@ class DroxIdeGitComposerContribution extends Disposable implements IWorkbenchCon
 	}
 
 	private async _ensureGitWatch(workspaceFsPath: string): Promise<void> {
-		if (this._watchedWorkspacePath === workspaceFsPath) {
-			return;
-		}
-		this._watchedWorkspacePath = workspaceFsPath;
-		this._gitRepoStores.clear();
 		try {
 			const roots = await discoverGitRoots(this.fileService, workspaceFsPath);
+			const key = `${workspaceFsPath}\0${roots.map(r => r.toString()).join('|')}`;
+			if (this._watchedGitRootsKey === key) {
+				return;
+			}
+			this._watchedGitRootsKey = key;
+			this._gitRepoStores.clear();
 			for (const root of roots) {
 				const repo = await this.gitService.openRepository(root);
 				if (!repo) {

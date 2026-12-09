@@ -175,6 +175,7 @@ suite('Drox — droxAgentsChatSink', () => {
 			writeFile: async () => undefined,
 		};
 		const runRevertService = {
+			captureBeforeWrite: async () => undefined,
 			getCapturedBefore: () => ({ beforeContent: 'before\n', hadFile: true }),
 			trackFileChange: () => undefined,
 		};

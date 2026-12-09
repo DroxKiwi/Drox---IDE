@@ -29,6 +29,8 @@ export interface IDroxAgentsChatUiStatsService {
 	clearCycleTimer(): void;
 	trackUsage(inputTokens: number, outputTokens: number): void;
 	trackContext(tokensUsed: number, ctxMax?: number): void;
+	/** Remplace la jauge (rechargement de discussion). `used` 0 remet à zéro. */
+	setContextGauge(tokensUsed: number, ctxMax?: number): void;
 	handleAgentEvent(params: unknown): void;
 }
 
@@ -123,6 +125,13 @@ export class DroxAgentsChatUiStatsService extends Disposable implements IDroxAge
 		}
 		const max = ctxMax != null && ctxMax > 0 ? ctxMax : this._stats.ctxMax;
 		this._stats = { ...this._stats, ctx: tokensUsed, ctxMax: max };
+		this._fireChange();
+	}
+
+	setContextGauge(tokensUsed: number, ctxMax?: number): void {
+		const used = Number.isFinite(tokensUsed) && tokensUsed > 0 ? tokensUsed : 0;
+		const max = ctxMax != null && ctxMax > 0 ? ctxMax : 0;
+		this._stats = { ...this._stats, ctx: used, ctxMax: max };
 		this._fireChange();
 	}
 

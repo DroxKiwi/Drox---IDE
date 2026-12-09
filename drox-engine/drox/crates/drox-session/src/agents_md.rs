@@ -4,7 +4,7 @@ use camino::Utf8Path;
 use tracing::warn;
 
 const AGENTS_MD: &str = "AGENTS.md";
-const MAX_BYTES: usize = 64 * 1024;
+const MAX_BYTES: usize = 4 * 1024;
 
 /// Lit `AGENTS.md` s'il existe, n'est pas vide, et tient sous [`MAX_BYTES`].
 pub async fn format_agents_md_for_prompt(workspace: &Utf8Path) -> Option<String> {
@@ -20,18 +20,18 @@ pub async fn format_agents_md_for_prompt(workspace: &Utf8Path) -> Option<String>
 	if bytes.is_empty() {
 		return None;
 	}
-	if bytes.len() > MAX_BYTES {
-		warn!(
-			bytes = bytes.len(),
-			max = MAX_BYTES,
-			"AGENTS.md: too large — skipping"
-		);
-		return None;
-	}
 	let text = String::from_utf8_lossy(&bytes);
-	let trimmed = text.trim();
+	let mut trimmed = text.trim().to_string();
 	if trimmed.is_empty() {
 		return None;
+	}
+	if trimmed.len() > MAX_BYTES {
+		warn!(
+			bytes = trimmed.len(),
+			max = MAX_BYTES,
+			"AGENTS.md: truncated for system prompt"
+		);
+		trimmed.truncate(MAX_BYTES);
 	}
 	Some(format!("Instructions from: {AGENTS_MD}\n{trimmed}"))
 }

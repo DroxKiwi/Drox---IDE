@@ -27,6 +27,7 @@ import { enrichDroxFileChangeSnapshot, resolveDroxBeforeSnapshotUri } from '../.
 import { IDroxSessionChangesDetailService } from '../../common/droxSessionChangesDetailService.js';
 import { buildAggregatedSessionFileChanges } from '../../common/droxSessionChangesAggregate.js';
 import { resolveWorkspaceFilePath } from '../../common/droxFileChange.js';
+import { selectionFromBeforeAfterUris } from './droxChangedSelection.js';
 import { sanitizePathForEditor } from '../../common/droxPathUtil.js';
 import { getDroxSessionsProviderInstance } from '../../../../../sessions/contrib/providers/drox/browser/droxSessionsProviderAccessor.js';
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
@@ -185,9 +186,11 @@ async function openChangesFileItem(
 	// Modal chrome (sidebar / prev-next) is Agents-window only. IDE opens must stay tabs.
 	const isSessionsWindow = !!IsSessionsWindowContext.getValue(deps.contextKeyService);
 	const modal = isSessionsWindow && (sidebar || navigation) ? { sidebar, navigation } : undefined;
-	const options = { pinned: true, revealIfOpened: true, modal };
-
 	const resolved = await resolveItemForOpen(deps, item);
+	const selection = !resolved.isDeletion
+		? await selectionFromBeforeAfterUris(deps.fileService, resolved.originalUri, resolved.uri)
+		: undefined;
+	const options = { pinned: true, revealIfOpened: true, modal, ...(selection ? { selection } : {}) };
 
 	if (resolved.isDeletion && resolved.originalUri) {
 		await deps.editorService.openEditor({

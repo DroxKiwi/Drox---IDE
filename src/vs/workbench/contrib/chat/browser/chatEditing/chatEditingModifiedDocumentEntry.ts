@@ -47,7 +47,7 @@ interface IMultiDiffEntryDelegate {
 
 export class ChatEditingModifiedDocumentEntry extends AbstractChatEditingModifiedFileEntry implements IModifiedFileEntry {
 
-	readonly initialContent: string;
+	initialContent: string;
 
 	readonly originalModel: ITextModel;
 	readonly modifiedModel: ITextModel;
@@ -313,6 +313,14 @@ export class ChatEditingModifiedDocumentEntry extends AbstractChatEditingModifie
 
 	private _shouldAutoSave() {
 		return this.modifiedURI.scheme !== Schemas.untitled;
+	}
+
+	async applyCompletedExternalSnapshots(beforeSnapshot: string, afterSnapshot: string): Promise<void> {
+		this.initialContent = beforeSnapshot;
+		if (beforeSnapshot !== afterSnapshot) {
+			transaction(tx => this._stateObs.set(ModifiedFileEntryState.Modified, tx));
+		}
+		await this._textModelChangeService.resetDocumentValues(beforeSnapshot, afterSnapshot);
 	}
 
 	async computeEditsFromSnapshots(beforeSnapshot: string, afterSnapshot: string): Promise<(TextEdit | ICellEditOperation)[]> {

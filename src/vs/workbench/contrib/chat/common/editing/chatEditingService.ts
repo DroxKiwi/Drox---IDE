@@ -395,6 +395,19 @@ export interface IModifiedFileEntry {
 	accept(): Promise<void>;
 	reject(): Promise<void>;
 
+	/**
+	 * Tool / undo-stop of the Keep-pending instance, or undefined if already Keep.
+	 */
+	readonly pendingKeepToolId: string | undefined;
+
+	/**
+	 * Every tool of the current pending run. A later run auto-Keeps the whole set.
+	 */
+	readonly pendingKeepToolIds: readonly string[];
+
+	/** Request that owns the pending Keep. A different request auto-Keeps. */
+	readonly pendingKeepRequestId: string | undefined;
+
 	reviewMode: IObservable<boolean>;
 	autoAcceptController: IObservable<{ total: number; remaining: number; cancel(): void } | undefined>;
 	enableReviewModeUntilSettled(): void;

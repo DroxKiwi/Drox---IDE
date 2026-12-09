@@ -50,6 +50,8 @@ import { IDroxUserAskService } from '../../common/droxUserAskService.js';
 import { extractAgentNotificationRunId } from '../droxChatAgentEvents.js';
 import { parseDroxAgentsModelIdentifier } from '../../common/droxAgentsModels.js';
 import { IDroxSessionService } from '../../common/droxSessionService.js';
+import { lastContextGaugeFromUiReplay } from '../../common/droxChatUiStatsFormat.js';
+import { parseDroxSessionUiStats } from '../../common/droxSession.js';
 import { isListableDroxSessionId } from '../../common/droxSession.js';
 import { IDroxAttachmentsService } from '../../common/droxAttachmentsService.js';
 import { IDroxAgentRunImage } from '../../common/droxAttachments.js';
@@ -59,6 +61,7 @@ import { generateUuid } from '../../../../../base/common/uuid.js';
 import { createDroxAgentsChatSink, shouldHandleDroxAgentsEngineNotification } from './droxAgentsChatSink.js';
 import { DroxNativeUiReplayRecorder } from './droxNativeUiReplayRecorder.js';
 import { IDroxAgentsChatUiStatsService } from './droxAgentsChatUiStatsService.js';
+import { readDroxSessionUiStatsFile } from './droxAgentsChatStatusBar.js';
 import { IDroxSessionChangesBridge } from '../../common/droxSessionChangesBridge.js';
 import { buildDroxAgentsHistoryFromTranscript, buildDroxAgentsHistoryFromUiReplay } from './droxAgentsUiReplayHistory.js';
 import { IChatTodoListService } from '../../../chat/common/tools/chatTodoListService.js';
@@ -193,6 +196,14 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 				workspacePath,
 				{ maxTurns: DROX_AGENTS_SESSION_INITIAL_TAIL_TURNS },
 			);
+			let gauge = lastContextGaugeFromUiReplay(tail.messages);
+			if (!gauge && tail.hasOlder) {
+				const all = await this.sessionService.readUiReplay(engineSessionId, workspacePath);
+				gauge = lastContextGaugeFromUiReplay(all);
+			}
+			const persisted = await readDroxSessionUiStatsFile(this.fileService, workspacePath, engineSessionId);
+			const used = persisted && persisted.ctx > 0 ? persisted.ctx : (gauge?.used ?? 0);
+			this.agentsUiStatsService.setContextGauge(used, gauge?.max ?? 0);
 			if (tail.messages.length > 0) {
 				const history = buildDroxAgentsHistoryFromUiReplay(tail.messages);
 				if (history.length > 0) {
@@ -395,18 +406,11 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 				)) {
 					return;
 				}
-				const line = Math.max(1, change.revealLine ?? 1);
 				void this.editorService.openEditor({
 					resource: URI.file(change.path),
 					options: {
 						pinned: true,
 						preserveFocus: true,
-						selection: {
-							startLineNumber: line,
-							startColumn: 1,
-							endLineNumber: line,
-							endColumn: 1,
-						},
 					},
 				});
 			},

@@ -66,6 +66,14 @@ export function parseFileEditInput(input: unknown): IDroxFileEditInput {
 	}
 
 	const o = input as Record<string, unknown>;
+	if (!Array.isArray(o.edits)) {
+		if (o.input && typeof o.input === 'object') {
+			return parseFileEditInput(o.input);
+		}
+		if (o.arguments && typeof o.arguments === 'object') {
+			return parseFileEditInput(o.arguments);
+		}
+	}
 
 	const filePath = pickOneString(o, 'path', ['path', 'file_path']);
 
@@ -117,7 +125,7 @@ export function parseFileEditInput(input: unknown): IDroxFileEditInput {
 
 /** Aligné sur `drox_tools::simple::file_edit::apply_edits`. */
 
-export function applyEdits(original: string, edits: IDroxEditOp[]): string {
+export function applyEdits(original: string, edits: readonly IDroxEditOp[]): string {
 
 	let current = original;
 
@@ -175,7 +183,22 @@ export function applyEdits(original: string, edits: IDroxEditOp[]): string {
 
 }
 
-
+/** Inverse `applyEdits` (premier extraits `new_string` → `old_string`). */
+export function unapplyEdits(after: string, edits: readonly IDroxEditOp[]): string {
+	const reversed: IDroxEditOp[] = [];
+	for (let idx = edits.length - 1; idx >= 0; idx--) {
+		const edit = edits[idx]!;
+		if (!edit.new_string) {
+			throw new Error(`edit #${idx}: cannot unapply empty new_string`);
+		}
+		reversed.push({
+			old_string: edit.new_string,
+			new_string: edit.old_string,
+			replace_all: edit.replace_all,
+		});
+	}
+	return applyEdits(after, reversed);
+}
 
 /** Même rapprochement que `drox_tools::simple::file_edit::fuzzy_replace`. */
 function fuzzyReplace(current: string, oldString: string, newString: string, replaceAll: boolean, idx: number): string {

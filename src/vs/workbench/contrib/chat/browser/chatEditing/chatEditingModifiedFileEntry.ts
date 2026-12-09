@@ -218,6 +218,36 @@ export abstract class AbstractChatEditingModifiedFileEntry extends Disposable im
 		this._telemetryInfo = telemetryInfo;
 	}
 
+	private _pendingKeepToolId: string | undefined;
+	private _pendingKeepToolIds: string[] = [];
+	private _pendingKeepRequestId: string | undefined;
+	get pendingKeepToolId(): string | undefined {
+		return this._pendingKeepToolId;
+	}
+	get pendingKeepToolIds(): readonly string[] {
+		return this._pendingKeepToolIds;
+	}
+	get pendingKeepRequestId(): string | undefined {
+		return this._pendingKeepRequestId;
+	}
+	setPendingKeepToolId(toolId: string | undefined): void {
+		this._pendingKeepToolId = toolId;
+		this._pendingKeepToolIds = toolId ? [toolId] : [];
+		if (!toolId) {
+			this._pendingKeepRequestId = undefined;
+		}
+	}
+	/** Same request accumulates tools. A new request replaces the set. */
+	notePendingKeep(toolId: string, requestId: string | undefined): void {
+		if (!this._pendingKeepRequestId || this._pendingKeepRequestId !== requestId) {
+			this._pendingKeepRequestId = requestId;
+			this._pendingKeepToolIds = [toolId];
+		} else if (!this._pendingKeepToolIds.includes(toolId)) {
+			this._pendingKeepToolIds.push(toolId);
+		}
+		this._pendingKeepToolId = toolId;
+	}
+
 	async accept(): Promise<void> {
 		const callback = await this.acceptDeferred();
 		if (callback) {
@@ -235,6 +265,9 @@ export abstract class AbstractChatEditingModifiedFileEntry extends Disposable im
 		await this._doAccept();
 
 		return (tx: ITransaction) => {
+			this._pendingKeepToolId = undefined;
+			this._pendingKeepToolIds = [];
+			this._pendingKeepRequestId = undefined;
 			this._stateObs.set(ModifiedFileEntryState.Accepted, tx);
 			this._autoAcceptCtrl.set(undefined, tx);
 			this._notifySessionAction('accepted');
@@ -261,6 +294,9 @@ export abstract class AbstractChatEditingModifiedFileEntry extends Disposable im
 		await this._doReject();
 
 		return (tx: ITransaction) => {
+			this._pendingKeepToolId = undefined;
+			this._pendingKeepToolIds = [];
+			this._pendingKeepRequestId = undefined;
 			this._stateObs.set(ModifiedFileEntryState.Rejected, tx);
 			this._autoAcceptCtrl.set(undefined, tx);
 		};
@@ -362,11 +398,10 @@ export abstract class AbstractChatEditingModifiedFileEntry extends Disposable im
 
 	abstract acceptAgentEdits(uri: URI, edits: (TextEdit | ICellEditOperation)[], isLastEdits: boolean, responseModel: IChatResponseModel | undefined): Promise<void>;
 
-	async acceptStreamingEditsEnd() {
+	async acceptStreamingEditsEnd(autoAcceptIfIdentical = true) {
 		this._resetEditsState(undefined);
 
-		if (await this._areOriginalAndModifiedIdentical()) {
-			// ACCEPT if identical
+		if (autoAcceptIfIdentical && await this._areOriginalAndModifiedIdentical()) {
 			await this.accept();
 		}
 	}
@@ -400,6 +435,12 @@ export abstract class AbstractChatEditingModifiedFileEntry extends Disposable im
 	 * @returns Array of text edits or cell edit operations
 	 */
 	abstract computeEditsFromSnapshots(beforeSnapshot: string, afterSnapshot: string): Promise<(TextEdit | ICellEditOperation)[]>;
+
+	/**
+	 * Align original/modified models with completed on-disk snapshots without
+	 * treating the disk write as a user edit (which would collapse the diff).
+	 */
+	abstract applyCompletedExternalSnapshots(beforeSnapshot: string, afterSnapshot: string): Promise<void>;
 
 	/**
 	 * Marks the start of an external edit operation.

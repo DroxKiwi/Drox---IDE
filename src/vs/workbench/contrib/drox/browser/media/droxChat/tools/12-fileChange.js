@@ -236,34 +236,6 @@
 		const spacer = document.createElement('span');
 		spacer.className = 'fc-spacer';
 
-		const undoBtn = document.createElement('button');
-		undoBtn.type = 'button';
-		undoBtn.className = 'fc-undo';
-		undoBtn.title = 'Undo this change';
-		undoBtn.textContent = 'Undo';
-		undoBtn.hidden = !canUndo;
-		undoBtn.addEventListener('click', (ev) => {
-			ev.preventDefault();
-			ev.stopPropagation();
-			if (toolId) {
-				D.vscode.postMessage({ type: 'undoFileChange', toolId });
-			}
-		});
-
-		const redoBtn = document.createElement('button');
-		redoBtn.type = 'button';
-		redoBtn.className = 'fc-redo';
-		redoBtn.title = 'Redo this change';
-		redoBtn.textContent = 'Redo';
-		redoBtn.hidden = true;
-		redoBtn.addEventListener('click', (ev) => {
-			ev.preventDefault();
-			ev.stopPropagation();
-			if (toolId) {
-				D.vscode.postMessage({ type: 'redoFileChange', toolId });
-			}
-		});
-
 		const openBtn = document.createElement('button');
 		openBtn.type = 'button';
 		openBtn.className = 'fc-open';
@@ -278,10 +250,12 @@
 			ev.stopPropagation();
 			if (filePath) {
 				const startLine = Number(payload.revealLine);
+				const endLine = Number(payload.revealEndLine);
 				D.vscode.postMessage({
 					type: 'openFile',
 					filePath,
 					...(Number.isFinite(startLine) && startLine >= 1 ? { startLine } : {}),
+					...(Number.isFinite(endLine) && endLine >= 1 ? { endLine } : {}),
 				});
 			}
 		};
@@ -295,7 +269,7 @@
 		};
 
 		header.addEventListener('click', (ev) => {
-			if (ev.target.closest('.fc-open, .fc-undo, .fc-redo, .fc-path')) {
+			if (ev.target.closest('.fc-open, .fc-path')) {
 				if (ev.target.closest('.fc-path')) {
 					openInEditor(ev);
 				}
@@ -334,8 +308,6 @@
 			header.appendChild(stats);
 		}
 		header.appendChild(spacer);
-		header.appendChild(undoBtn);
-		header.appendChild(redoBtn);
 		header.appendChild(openBtn);
 		card.appendChild(header);
 		card.appendChild(body);

@@ -46,3 +46,21 @@ export function readDroxContextGauge(ev: Record<string, unknown>): { used: numbe
 		max: Number.isFinite(max) && max > 0 ? max : 0,
 	};
 }
+
+/** Dernière jauge enregistrée dans le journal UI (`kind: context`). */
+export function lastContextGaugeFromUiReplay(
+	messages: readonly { readonly kind?: string; readonly tokensUsed?: number; readonly ctxMax?: number }[],
+): { used: number; max: number } | undefined {
+	for (let i = messages.length - 1; i >= 0; i--) {
+		const message = messages[i];
+		if (message.kind !== 'context') {
+			continue;
+		}
+		const used = Number(message.tokensUsed ?? 0);
+		const max = Number(message.ctxMax ?? 0);
+		if (Number.isFinite(used) && used > 0) {
+			return { used, max: Number.isFinite(max) && max > 0 ? max : 0 };
+		}
+	}
+	return undefined;
+}

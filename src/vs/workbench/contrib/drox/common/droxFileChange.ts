@@ -39,6 +39,8 @@ export interface IDroxFileChangePayload {
 	readonly hunkCount?: number;
 	/** 1-based : première ligne touchée (ouvrir l'éditeur ici, pas en tête de fichier). */
 	readonly revealLine?: number;
+	/** 1-based inclusif : dernière ligne du bloc ajouté / modifié (sélection souris). */
+	readonly revealEndLine?: number;
 }
 
 /** Message hôte → webview : carte diff fichier dans le fil de chat. */
@@ -75,7 +77,14 @@ export function enrichFromFileEdits(
 ): IDroxFileChangePayload {
 	const diff = fileEditHunkDiff(base.path, edits);
 	const counts = countDiffLines(diff);
-	const revealLine = revealLineFromEdits(beforeContent ?? '', edits);
+	const before = beforeContent ?? '';
+	let after = '';
+	try {
+		after = before && edits.length ? applyEdits(before, edits) : (edits[0]?.new_string ?? '');
+	} catch {
+		after = edits[0]?.new_string ?? '';
+	}
+	const range = changedLineRange(before, after) ?? revealRangeFromEdits(before, edits);
 	return {
 		...base,
 		diff,
@@ -84,21 +93,111 @@ export function enrichFromFileEdits(
 		removed: counts.removed,
 		hunkCount: edits.length,
 		op: 'edit',
-		...(revealLine !== undefined ? { revealLine } : {}),
+		...(range ? { revealLine: range.startLine, revealEndLine: range.endLine } : {}),
 	};
 }
 
 /** Première ligne 1-based de `old_string` dans le fichier d'origine. */
 export function revealLineFromEdits(beforeContent: string, edits: readonly IDroxEditOp[]): number | undefined {
-	const needle = (edits[0]?.old_string ?? '').split(/\r?\n/)[0] ?? '';
-	if (!needle || !beforeContent) {
+	return revealRangeFromEdits(beforeContent, edits)?.startLine;
+}
+
+/** Plage 1-based du premier extraits `new_string` dans le fichier **après**. */
+export function revealRangeFromEdits(
+	beforeContent: string,
+	edits: readonly IDroxEditOp[],
+): { startLine: number; endLine: number } | undefined {
+	const first = edits[0];
+	if (!first) {
 		return undefined;
 	}
-	const idx = beforeContent.indexOf(needle);
+	const after = beforeContent ? applyEdits(beforeContent, edits) : first.new_string;
+	const fromDiff = changedLineRange(beforeContent, after);
+	if (fromDiff) {
+		return fromDiff;
+	}
+	const needle = first.new_string || first.old_string.split(/\r?\n/)[0] || '';
+	if (!needle || !after) {
+		return undefined;
+	}
+	const idx = after.indexOf(needle);
 	if (idx < 0) {
 		return undefined;
 	}
-	return beforeContent.slice(0, idx).split(/\n/).length;
+	const startLine = after.slice(0, idx).split(/\n/).length;
+	const endLine = startLine + Math.max(1, first.new_string.split(/\r?\n/).length) - 1;
+	return { startLine, endLine };
+}
+
+/**
+ * Premier bloc modifié dans `after` (préfixe / suffixe communs).
+ * Lignes 1-based inclusives — sert de sélection souris à l'ouverture.
+ */
+export function changedLineRange(before: string, after: string): { startLine: number; endLine: number } | undefined {
+	if (before === after) {
+		return undefined;
+	}
+	const a = before.split('\n');
+	const b = after.split('\n');
+	let prefix = 0;
+	while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) {
+		prefix++;
+	}
+	let suffixA = a.length - 1;
+	let suffixB = b.length - 1;
+	while (suffixA >= prefix && suffixB >= prefix && a[suffixA] === b[suffixB]) {
+		suffixA--;
+		suffixB--;
+	}
+	if (prefix > suffixB) {
+		const line = Math.min(prefix + 1, Math.max(1, b.length));
+		return { startLine: line, endLine: line };
+	}
+	return { startLine: prefix + 1, endLine: suffixB + 1 };
+}
+
+/**
+ * Lignes de **cette** édition dans le fichier actuel.
+ * `afterThen` est le fichier juste après ce tool, pas le disque d'aujourd'hui
+ * (une édition suivante élargirait sinon le préfixe/suffixe).
+ */
+export function keptEditLineRangeInCurrent(
+	before: string,
+	afterThen: string,
+	current: string,
+): { startLine: number; endLine: number } | undefined {
+	const range = changedLineRange(before, afterThen);
+	if (!range) {
+		return undefined;
+	}
+	const block = afterThen.split('\n').slice(range.startLine - 1, range.endLine).join('\n');
+	if (!block) {
+		return range;
+	}
+	const idx = current.indexOf(block);
+	if (idx < 0) {
+		return range;
+	}
+	const startLine = current.slice(0, idx).split('\n').length;
+	const lineCount = block.split('\n').length;
+	return { startLine, endLine: startLine + lineCount - 1 };
+}
+
+/** Sélection éditeur couvrant des lignes entières (équivalent glisser-souris). */
+export function textEditorSelectionForLineRange(startLine: number, endLine: number): {
+	startLineNumber: number;
+	startColumn: number;
+	endLineNumber: number;
+	endColumn: number;
+} {
+	const start = Math.max(1, Math.floor(startLine));
+	const end = Math.max(start, Math.floor(endLine));
+	return {
+		startLineNumber: start,
+		startColumn: 1,
+		endLineNumber: end,
+		endColumn: 1073741824,
+	};
 }
 
 export function countDiffLines(diff: string): { added: number; removed: number } {
@@ -276,6 +375,7 @@ export function enrichFileChangePayload(
 	}
 	const diff = unifiedDiff(base.path, before, after);
 	const counts = countDiffLines(diff);
+	const range = changedLineRange(before, after);
 	return {
 		...base,
 		diff,
@@ -288,6 +388,7 @@ export function enrichFileChangePayload(
 				: !after && before
 					? 'delete'
 					: 'edit',
+		...(range ? { revealLine: range.startLine, revealEndLine: range.endLine } : {}),
 	};
 }
 

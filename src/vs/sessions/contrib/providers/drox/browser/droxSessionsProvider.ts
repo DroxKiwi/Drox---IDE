@@ -92,9 +92,7 @@ import { ensureDroxSessionNotesFile } from '../../../../../workbench/contrib/dro
 import { buildAggregatedSessionFileChanges } from '../../../../../workbench/contrib/drox/common/droxSessionChangesAggregate.js';
 import {
 	collectCommittedChangeEventKeys,
-	loadDroxGitDirtyPathKeys,
 	loadDroxGitDirtyPathKeysForRoot,
-	loadDroxGitUncommittedChanges,
 	loadDroxGitUncommittedChangesForRoot,
 	mergeDroxSessionFileChanges,
 } from '../../../../../workbench/contrib/drox/common/droxSessionGitChanges.js';
@@ -623,7 +621,9 @@ export class DroxSessionsProvider extends Disposable implements ISessionsProvide
 			}
 			session.setGitRoots(discoveredRoots);
 
-			if (discoveredRoots.length > 1) {
+			if (discoveredRoots.length === 0) {
+				dirtyPathKeys = undefined;
+			} else {
 				dirtyPathKeys = new Set<string>();
 				let anyRootReachable = false;
 				for (const root of discoveredRoots) {
@@ -638,8 +638,6 @@ export class DroxSessionsProvider extends Disposable implements ISessionsProvide
 				if (!anyRootReachable) {
 					dirtyPathKeys = undefined;
 				}
-			} else {
-				dirtyPathKeys = await loadDroxGitDirtyPathKeys(this.gitService, workspace);
 			}
 
 			if (this._syncGeneration.get(key) !== generation) {
@@ -668,9 +666,11 @@ export class DroxSessionsProvider extends Disposable implements ISessionsProvide
 			);
 		const sessionChanges = buildAggregatedSessionFileChanges(events);
 
-		let merged = sessionChanges;
-		try {
-			if (discoveredRoots.length > 1) {
+		let merged: readonly ISessionFileChange[] = sessionChanges;
+		if (discoveredRoots.length === 0) {
+			merged = [];
+		} else {
+			try {
 				const allGit: IChatSessionFileChange2[] = [];
 				let anyReachable = false;
 				for (const root of discoveredRoots) {
@@ -686,17 +686,9 @@ export class DroxSessionsProvider extends Disposable implements ISessionsProvide
 				if (anyReachable) {
 					merged = mergeDroxSessionFileChanges(sessionChanges, allGit);
 				}
-			} else {
-				const gitChanges = await loadDroxGitUncommittedChanges(this.gitService, workspace, this.fileService);
-				if (this._syncGeneration.get(key) !== generation) {
-					return;
-				}
-				if (gitChanges !== undefined) {
-					merged = mergeDroxSessionFileChanges(sessionChanges, gitChanges);
-				}
+			} catch (e) {
+				this.logService.warn('[DroxSessionsProvider] failed to load git uncommitted changes', e);
 			}
-		} catch (e) {
-			this.logService.warn('[DroxSessionsProvider] failed to load git uncommitted changes', e);
 		}
 
 		if (this._syncGeneration.get(key) !== generation) {

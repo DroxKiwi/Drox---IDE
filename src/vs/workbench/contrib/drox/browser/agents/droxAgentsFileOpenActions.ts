@@ -10,6 +10,7 @@ import { ServicesAccessor } from '../../../../../platform/instantiation/common/i
 import { IFileService } from '../../../../../platform/files/common/files.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { localize, localize2 } from '../../../../../nls.js';
+import { IChatEditingService, ModifiedFileEntryState } from '../../../chat/common/editing/chatEditingService.js';
 import { ACTIVE_GROUP, IEditorService } from '../../../../services/editor/common/editorService.js';
 import { IWorkbenchLayoutService, Parts } from '../../../../services/layout/browser/layoutService.js';
 import { IWorkspaceContextService } from '../../../../../platform/workspace/common/workspace.js';
@@ -17,8 +18,10 @@ import { DroxCommands } from '../../common/drox.js';
 import { DroxChatSessionUri } from '../../common/droxAgentsSession.js';
 import { IDroxChatSessionService } from '../../common/droxChatSessionService.js';
 import { resolveWorkspaceFilePath } from '../../common/droxFileChange.js';
+import { shouldSelectOnOpenFile } from '../../common/droxKeepPending.js';
+import { selectionFromBeforeAfterUris } from './droxChangedSelection.js';
 import { sanitizePathForEditor } from '../../common/droxPathUtil.js';
-import { resolveDroxBeforeSnapshotUri } from '../../common/droxFileChangeProgress.js';
+import { resolveDroxAfterSnapshotUri, resolveDroxBeforeSnapshotUri } from '../../common/droxFileChangeProgress.js';
 import { getDroxSessionsProviderInstance } from '../../../../../sessions/contrib/providers/drox/browser/droxSessionsProviderAccessor.js';
 import { ILogService } from '../../../../../platform/log/common/log.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
@@ -58,6 +61,7 @@ async function openAbsoluteFileInEditor(
 	absPath: string,
 	toolId?: string,
 	workspaceRoot?: string,
+	chatEditingService?: IChatEditingService,
 ): Promise<void> {
 	const safePath = sanitizePathForEditor(absPath);
 	if (!safePath) {
@@ -67,23 +71,32 @@ async function openAbsoluteFileInEditor(
 	}
 	layoutService.setPartHidden(false, Parts.EDITOR_PART);
 	const fileUri = URI.file(safePath);
+	const applySelection = !chatEditingService || shouldSelectOnOpenFile(chatEditingService, fileUri, toolId);
 	const beforeCandidate = resolveDroxBeforeSnapshotUri(workspaceRoot, toolId);
+	const afterCandidate = resolveDroxAfterSnapshotUri(workspaceRoot, toolId);
 	const beforeUri = beforeCandidate && await fileService.exists(beforeCandidate) ? beforeCandidate : undefined;
+	const afterThenUri = afterCandidate && await fileService.exists(afterCandidate) ? afterCandidate : undefined;
+	const selection = applySelection
+		? await selectionFromBeforeAfterUris(fileService, beforeUri, fileUri, afterThenUri)
+		: undefined;
 	try {
-		const opened = beforeUri
-			? await editorService.openEditor({
-				original: { resource: beforeUri },
-				modified: { resource: fileUri },
-				options: { pinned: true, revealIfOpened: true },
-			}, ACTIVE_GROUP)
-			: await editorService.openEditor({
-				resource: fileUri,
-				options: { pinned: true, revealIfOpened: true },
-			}, ACTIVE_GROUP);
+		const opened = await editorService.openEditor({
+			resource: fileUri,
+			options: { pinned: true, revealIfOpened: true, ...(selection ? { selection } : {}) },
+		}, ACTIVE_GROUP);
 		if (!opened) {
 			notificationService.warn(localize('drox.openSessionFileFailed', 'Drox: could not open {0}', absPath));
 			logService.warn(`[Drox] openSessionFile openEditor returned empty for ${absPath}`);
 			return;
+		}
+		if (chatEditingService && !applySelection) {
+			for (const session of chatEditingService.editingSessionsObs.get()) {
+				const entry = session.getEntry(fileUri);
+				if (entry?.state.get() === ModifiedFileEntryState.Modified) {
+					entry.getEditorIntegration(opened);
+					break;
+				}
+			}
 		}
 		void commandService.executeCommand(REVEAL_IN_EXPLORER_COMMAND_ID, fileUri);
 	} catch (e) {
@@ -118,6 +131,7 @@ export function registerDroxAgentsFileOpenActions(): void {
 			const workspaceContextService = accessor.get(IWorkspaceContextService);
 			const fileService = accessor.get(IFileService);
 			const droxChatSessionService = accessor.get(IDroxChatSessionService);
+			const chatEditingService = accessor.get(IChatEditingService);
 
 			const workspacePath = resolveWorkspaceFsPath(droxChatSessionService, workspaceContextService);
 			const absPath = resolveWorkspaceFilePath(workspacePath, path) || path;
@@ -147,6 +161,7 @@ export function registerDroxAgentsFileOpenActions(): void {
 				absPath,
 				tid,
 				workspacePath,
+				chatEditingService,
 			);
 		}
 	});

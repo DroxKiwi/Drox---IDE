@@ -220,6 +220,11 @@ export class ChatEditingService extends Disposable implements IChatEditingServic
 			if (e.kind !== 'addRequest') {
 				return;
 			}
+			for (const entry of session.entries.get()) {
+				if (entry.state.get() === ModifiedFileEntryState.Modified && entry.pendingKeepRequestId && entry.pendingKeepRequestId !== e.request.id) {
+					await entry.accept();
+				}
+			}
 			session.createSnapshot(e.request.id, undefined);
 			const responseModel = e.request.response;
 			if (responseModel) {

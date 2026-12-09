@@ -1,10 +1,10 @@
 # 1.6.15 — notes
 
-**Statut** : **ouverte**. Lot principal : **gestion du contexte** (jauge, compaction, chat long).
+**Statut** : **stable** (`v1.6.15`). Lot principal : **gestion du contexte** (jauge, compaction, chat long), Keep diffs, prompts plus courts.
 **Base** : Drox `1.6.14` (`edbe1a091fc` sur `main`, tag `v1.6.14`).
 **Précédent** : [1.6.14](../1.6.14/NOTES.md).
 
-Notes produit : [latest.md](../../releases-notes/latest.md). Archive de la 1.6.14 : [archives/1.6.14.md](../../releases-notes/archives/1.6.14.md).
+Notes produit : [archives/1.6.15.md](../../releases-notes/archives/1.6.15.md). Archive de la 1.6.14 : [archives/1.6.14.md](../../releases-notes/archives/1.6.14.md).
 
 Analyse / comparaison : [CONTEXTE.md](CONTEXTE.md).
 

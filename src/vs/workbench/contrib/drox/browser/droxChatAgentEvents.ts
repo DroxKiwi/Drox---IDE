@@ -75,6 +75,7 @@ export interface IDroxChatAgentEventHost {
 		toolId: string,
 		pendingArgs?: unknown,
 	): void;
+	captureFileMutationBefore?(args: unknown): void;
 	getWorkspaceUri(): URI | undefined;
 	ingestContextChunkSummary(wsUri: URI, summary: Record<string, unknown>): void;
 }
@@ -152,6 +153,9 @@ export function dispatchAgentEvent(host: IDroxChatAgentEventHost, params: unknow
 			const args = 'arguments' in ev ? ev.arguments : undefined;
 			if (id !== '?') {
 				host.setPendingTool(id, { name, args });
+			}
+			if (isFileMutationToolName(name)) {
+				host.captureFileMutationBefore?.(args);
 			}
 			if (name === 'delegate_executor') {
 				return;

@@ -56,6 +56,24 @@ export interface IDroxSessionUiStats {
 	readonly ctx: number;
 }
 
+/** `ses_….ui-stats.json` écrit par le moteur à chaque `context_usage`. */
+export function parseDroxSessionUiStats(raw: string): IDroxSessionUiStats | undefined {
+	try {
+		const parsed = JSON.parse(raw) as { totalIn?: unknown; totalOut?: unknown; ctx?: unknown };
+		const ctx = Number(parsed.ctx ?? 0);
+		if (!Number.isFinite(ctx)) {
+			return undefined;
+		}
+		return {
+			totalIn: Number(parsed.totalIn ?? 0) || 0,
+			totalOut: Number(parsed.totalOut ?? 0) || 0,
+			ctx: ctx > 0 ? ctx : 0,
+		};
+	} catch {
+		return undefined;
+	}
+}
+
 export interface IDroxTranscriptContentBlock {
 	readonly type: string;
 	readonly text?: string;

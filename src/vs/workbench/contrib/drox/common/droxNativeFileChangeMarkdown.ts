@@ -118,13 +118,6 @@ export function buildDroxNativeFileChangeMarkdown(change: IDroxFileChangePayload
 	}
 	const statsHtml = statsParts.length > 0 ? `<span class="fc-stats">${statsParts.join('')}</span>` : '';
 
-	const undoHtml = change.canUndo && toolId
-		? `<a class="fc-undo" href="${encodeCommandLink(DroxCommands.UndoFileChange, [toolId])}">${escapeHtml(localize('drox.fileChange.undo', 'Undo'))}</a>`
-		: '';
-	const redoHtml = change.canUndo && toolId
-		? `<a class="fc-redo" href="${encodeCommandLink(DroxCommands.RedoFileChange, [toolId])}" hidden>${escapeHtml(localize('drox.fileChange.redo', 'Redo'))}</a>`
-		: '';
-
 	const openHref = filePath
 		? encodeCommandLink(DroxCommands.OpenSessionFile, [filePath, toolId])
 		: undefined;
@@ -151,8 +144,6 @@ export function buildDroxNativeFileChangeMarkdown(change: IDroxFileChangePayload
 		pathHtml,
 		statsHtml,
 		'<span class="fc-spacer"></span>',
-		undoHtml,
-		redoHtml,
 		'</div>',
 		'<div class="fc-body">',
 		`<div class="fc-diff">${diffHtml}</div>`,

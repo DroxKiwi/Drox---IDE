@@ -86,13 +86,23 @@ async function countUntrackedInsertions(fileService: IFileService, uri: URI): Pr
 	}
 }
 
+/** Working-tree + local commits vs upstream; `HEAD` if no remote tracking branch. */
+export function gitWorkingTreeDiffBaseRef(repository: IGitRepository): string {
+	const upstream = repository.state.get().HEAD?.upstream;
+	if (upstream?.remote && upstream.name) {
+		return `${upstream.remote}/${upstream.name}`;
+	}
+	return 'HEAD';
+}
+
 async function loadUncommittedFromRepository(
 	repository: IGitRepository,
 	fileService?: IFileService,
 ): Promise<IChatSessionFileChange2[]> {
-	const changes = await repository.diffBetweenWithStats2('HEAD');
+	const baseRef = gitWorkingTreeDiffBaseRef(repository);
+	const changes = await repository.diffBetweenWithStats2(baseRef);
 	const byKey = new Map<string, IChatSessionFileChange2>();
-	for (const change of gitDiffToSessionFileChanges(changes, 'HEAD', undefined)) {
+	for (const change of gitDiffToSessionFileChanges(changes, baseRef, undefined)) {
 		const uri = sessionFileUri(change);
 		if (!uri) {
 			continue;

@@ -340,7 +340,12 @@ export async function routeDroxChatWebviewMessage(
 				deps.outputService,
 				deps.logService,
 				raw.filePath,
-				typeof raw.startLine === 'number' ? { startLine: raw.startLine } : {},
+				typeof raw.startLine === 'number'
+					? {
+						startLine: raw.startLine,
+						...(typeof raw.endLine === 'number' ? { endLine: raw.endLine } : {}),
+					}
+					: {},
 			);
 			break;
 		case 'revealShellTerminal': {

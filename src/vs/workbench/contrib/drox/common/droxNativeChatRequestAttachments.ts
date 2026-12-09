@@ -268,7 +268,12 @@ export function extractFileReferencePayloads(variableData: IChatRequestVariableD
 		if (variable.kind !== 'file' && variable.kind !== 'directory') {
 			continue;
 		}
-		const uri = URI.isUri(variable.value) ? variable.value : undefined;
+		const raw = variable.value;
+		const uri = URI.isUri(raw)
+			? raw
+			: raw && typeof raw === 'object' && URI.isUri((raw as { uri?: URI }).uri)
+				? (raw as { uri: URI }).uri
+				: undefined;
 		if (!uri) {
 			continue;
 		}

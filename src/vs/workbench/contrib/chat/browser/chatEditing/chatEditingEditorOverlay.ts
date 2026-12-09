@@ -30,6 +30,7 @@ import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { IKeybindingService } from '../../../../../platform/keybinding/common/keybinding.js';
 import { IWorkbenchEnvironmentService } from '../../../../services/environment/common/environmentService.js';
 import { getCodeEditor } from '../../../../../editor/browser/editorBrowser.js';
+import { IInlineChatSessionService } from '../../../inlineChat/browser/inlineChatSessionService.js';
 
 export class ChatEditingAcceptRejectActionViewItem extends ActionViewItem {
 
@@ -287,6 +288,7 @@ class ChatEditingOverlayController {
 		group: IEditorGroup,
 		@IInstantiationService instaService: IInstantiationService,
 		@IChatEditingService chatEditingService: IChatEditingService,
+		@IInlineChatSessionService inlineChatSessionService: IInlineChatSessionService,
 	) {
 
 		this._domNode.classList.add('chat-editing-editor-overlay');
@@ -339,11 +341,12 @@ class ChatEditingOverlayController {
 				return undefined;
 			}
 
-			// Directly query global editing sessions (inline chat has its own overlay)
+			// Inline chat has its own overlay. Any other session (including Drox
+			// native, global or not) must still paint Keep hunks wherever the file is open.
+			if (inlineChatSessionService.getSessionByTextModel(uri)) {
+				return undefined;
+			}
 			for (const session of chatEditingService.editingSessionsObs.read(r)) {
-				if (!session.isGlobalEditingSession) {
-					continue;
-				}
 				const entry = session.readEntry(uri, r);
 				if (entry) {
 					return { session, entry };

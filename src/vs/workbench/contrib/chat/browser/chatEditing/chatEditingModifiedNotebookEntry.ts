@@ -1076,6 +1076,20 @@ export class ChatEditingModifiedNotebookEntry extends AbstractChatEditingModifie
 		return cellEntry;
 	}
 
+	async applyCompletedExternalSnapshots(beforeSnapshot: string, afterSnapshot: string): Promise<void> {
+		this.initialContent = beforeSnapshot;
+		if (beforeSnapshot !== afterSnapshot) {
+			transaction(tx => this._stateObs.set(ModifiedFileEntryState.Modified, tx));
+		}
+		if (beforeSnapshot) {
+			restoreSnapshot(this.originalModel, beforeSnapshot);
+		}
+		if (afterSnapshot) {
+			this.restoreSnapshotInModifiedModel(afterSnapshot);
+		}
+		this.initializeModelsFromDiff();
+	}
+
 	async computeEditsFromSnapshots(beforeSnapshot: string, afterSnapshot: string): Promise<(TextEdit | ICellEditOperation)[]> {
 		// For notebooks, we restore the snapshot and compute the cell-level edits
 		// This is a simplified approach that replaces cells as needed

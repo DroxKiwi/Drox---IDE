@@ -74,7 +74,7 @@ export type DroxWebviewToHostMessage =
 
 	| { readonly type: 'newChat' }
 
-	| { readonly type: 'openFile'; readonly filePath: string; readonly startLine?: number }
+	| { readonly type: 'openFile'; readonly filePath: string; readonly startLine?: number; readonly endLine?: number }
 
 	| { readonly type: 'revealShellTerminal'; readonly terminalInstanceId: number }
 
@@ -183,7 +183,7 @@ export type DroxHostToWebviewMessage =
 
 	| { readonly kind: 'tabs'; readonly tabs: ReadonlyArray<{ readonly id: string; readonly title: string }>; readonly activeId: string | null }
 
-	| { readonly kind: 'context'; readonly tokensUsed: number }
+	| { readonly kind: 'context'; readonly tokensUsed: number; readonly ctxMax?: number }
 
 	| { readonly kind: 'phase'; readonly phase?: string; readonly close?: boolean; readonly executorJobId?: string }
 

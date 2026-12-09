@@ -13,7 +13,9 @@ import { Schemas } from '../../../../../base/common/network.js';
 import { autorun, observableValue } from '../../../../../base/common/observable.js';
 import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { isObject } from '../../../../../base/common/types.js';
+import { basename } from '../../../../../base/common/resources.js';
 import { URI } from '../../../../../base/common/uri.js';
+import { getCodeEditor } from '../../../../../editor/browser/editorBrowser.js';
 import { ServicesAccessor } from '../../../../../editor/browser/editorExtensions.js';
 import { Range } from '../../../../../editor/common/core/range.js';
 import { EditorContextKeys } from '../../../../../editor/common/editorContextKeys.js';
@@ -43,9 +45,10 @@ import { isSearchTreeFileMatch, isSearchTreeMatch } from '../../../search/browse
 import { ISymbolQuickPickItem, SymbolsQuickAccessProvider } from '../../../search/browser/symbolsQuickAccess.js';
 import { SearchContext } from '../../../search/common/constants.js';
 import { ChatContextKeys } from '../../common/actions/chatContextKeys.js';
-import { IChatRequestVariableEntry, OmittedState } from '../../common/attachments/chatVariableEntries.js';
+import { IChatRequestVariableEntry, OmittedState, toPasteVariableEntry } from '../../common/attachments/chatVariableEntries.js';
 import { ChatAgentLocation, isSupportedChatFileScheme } from '../../common/constants.js';
 import { IChatWidget, IChatWidgetService, IQuickChatService } from '../chat.js';
+import { insertInlineAttachmentChip } from '../attachments/chatDynamicVariables.js';
 import { IChatContextPickerItem, IChatContextPickService, IChatContextValueItem, isChatContextPickerPickItem } from '../attachments/chatContextPickService.js';
 import { IChatAttachmentResolveService } from '../attachments/chatAttachmentResolveService.js';
 import { isQuickChat } from '../widget/chatWidget.js';
@@ -201,7 +204,7 @@ class AttachFileToChatAction extends AttachResourceAction {
 		if (widget) {
 			widget.focusInput();
 			for (const file of files) {
-				widget.attachmentModel.addFile(file);
+				insertInlineAttachmentChip(widget, widget.attachmentModel.asFileVariableEntry(file));
 			}
 		}
 	}
@@ -241,7 +244,12 @@ class AttachFolderToChatAction extends AttachResourceAction {
 		if (widget) {
 			widget.focusInput();
 			for (const folder of folders) {
-				widget.attachmentModel.addFolder(folder);
+				insertInlineAttachmentChip(widget, {
+					kind: 'directory',
+					value: folder,
+					id: folder.toString(),
+					name: basename(folder),
+				});
 			}
 		}
 	}
@@ -355,7 +363,7 @@ class AttachSelectionToChatAction extends Action2 {
 					if (!range ||
 						range.startLineNumber !== context.range.startLineNumber && range.endLineNumber !== context.range.endLineNumber) {
 						uris.set(context.uri, context.range);
-						widget.attachmentModel.addFile(context.uri, context.range);
+						insertInlineAttachmentChip(widget, widget.attachmentModel.asFileVariableEntry(context.uri, context.range));
 					}
 				}
 			}
@@ -363,7 +371,7 @@ class AttachSelectionToChatAction extends Action2 {
 			for (const uri of uris) {
 				const [resource, range] = uri;
 				if (!range) {
-					widget.attachmentModel.addFile(resource);
+					insertInlineAttachmentChip(widget, widget.attachmentModel.asFileVariableEntry(resource));
 				}
 			}
 		} else {
@@ -374,7 +382,30 @@ class AttachSelectionToChatAction extends Action2 {
 				if (selection) {
 					widget.focusInput();
 					const range = selection.isEmpty() ? new Range(selection.startLineNumber, 1, selection.startLineNumber + 1, 1) : selection;
-					widget.attachmentModel.addFile(activeUri, range);
+					const model = getCodeEditor(activeEditor)?.getModel();
+					const code = model?.getValueInRange(range) ?? '';
+					if (code.trim() && model) {
+						const lineCount = Math.max(1, range.endLineNumber - range.startLineNumber + 1);
+						const pastedLines = lineCount === 1
+							? localize('pastedAttachment.oneLine', '1 line')
+							: localize('pastedAttachment.multipleLines', '{0} lines', lineCount);
+						const paste = toPasteVariableEntry(
+							`${basename(activeUri)} ${pastedLines}`,
+							code,
+							{
+								icon: Codicon.code,
+								language: model.getLanguageId(),
+								fileName: activeUri.toString(),
+								pastedLines,
+							},
+						);
+						insertInlineAttachmentChip(widget, {
+							...paste,
+							copiedFrom: { uri: activeUri, range },
+						});
+					} else {
+						insertInlineAttachmentChip(widget, widget.attachmentModel.asFileVariableEntry(activeUri, range));
+					}
 				}
 			}
 		}

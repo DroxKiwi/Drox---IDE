@@ -169,15 +169,6 @@ pub(crate) async fn run_interactive_agent(cli: Cli, prompt: &str) -> anyhow::Res
     let mut base_for_map = system_merged.clone().unwrap_or_default();
     base_for_map.push_str("\n\n");
     base_for_map.push_str(&drox_ignore.format_for_prompt());
-    if let Some(block) = workspace_map.format_for_prompt() {
-        base_for_map.push_str("\n\n");
-        base_for_map.push_str(&block);
-    }
-    let guidance = prompts::render_tool_guidance(["bash", "file_write", "file_edit"]);
-    if !guidance.is_empty() {
-        base_for_map.push_str("\n\n");
-        base_for_map.push_str(&guidance);
-    }
     system_merged = Some(base_for_map);
 
     let ctx = ToolContext::new(workspace.clone(), cli.apply)
@@ -222,7 +213,7 @@ pub(crate) async fn run_interactive_agent(cli: Cli, prompt: &str) -> anyhow::Res
         work_plan_frame: false,
         analysis_frame: false,
         doc_ingestion_frame: false,
-        session_intent_preclassified: false,
+        session_intent_preclassified: true,
         explore_execution: false,
         // Pas de sélecteur de profil hors IDE : CORE complet = protocole complet.
         engine_profile: drox_engine::EngineProfile::CloudFull.id().to_string(),

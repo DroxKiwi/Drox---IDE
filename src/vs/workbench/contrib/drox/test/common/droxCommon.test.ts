@@ -27,7 +27,7 @@ import {
 	resolveOllamaServerUrl,
 } from '../../common/droxLlmCatalog.js';
 import { DroxClientToolRegistry } from '../../common/droxClientTools.js';
-import { applyEdits, validateFileEditScope } from '../../common/droxFileEdit.js';
+import { applyEdits, unapplyEdits, validateFileEditScope } from '../../common/droxFileEdit.js';
 import { decodeDataUrl } from '../../common/droxAttachments.js';
 import { normalizeFileEditToolInput, normalizeFileWriteToolInput } from '../../common/droxToolInputNormalize.js';
 import { isVisionRelatedLlmError, modelLikelySupportsVision, normalizeImageBase64Payload } from '../../common/droxVision.js';
@@ -60,6 +60,8 @@ import {
 	countDiffLines,
 	fileEditHunkDiff,
 	revealLineFromEdits,
+	changedLineRange,
+	keptEditLineRangeInCurrent,
 	enrichFileChangePayload,
 	resolveFileChangePayload,
 } from '../../common/droxFileChange.js';
@@ -375,7 +377,20 @@ suite('Drox — file change diff', () => {
 		assert.ok(payload!.diff.includes('@@ excerpt 1/1 @@'));
 		assert.ok(!payload!.diff.includes('line-50'));
 		assert.strictEqual(payload!.revealLine, 11);
+		assert.strictEqual(payload!.revealEndLine, 11);
 		assert.strictEqual(revealLineFromEdits(body, [{ old_string: 'line-10', new_string: 'x' }]), 11);
+		assert.deepStrictEqual(
+			changedLineRange('keep\nold\nkeep', 'keep\nadded\nkeep'),
+			{ startLine: 2, endLine: 2 },
+		);
+		assert.deepStrictEqual(
+			changedLineRange('a\nb\nc', 'a\nX\nY\nc'),
+			{ startLine: 2, endLine: 3 },
+		);
+		assert.deepStrictEqual(
+			keptEditLineRangeInCurrent('keep\nold\nkeep', 'keep\nadded\nkeep', 'keep\nadded\nkeep\nlater'),
+			{ startLine: 2, endLine: 2 },
+		);
 	});
 });
 
@@ -486,6 +501,12 @@ suite('Drox — file_edit applyEdits', () => {
 			{ old_string: 'hello\n', new_string: 'world\n' },
 		]);
 		assert.strictEqual(r, 'a\r\nworld\nb\r\n');
+	});
+
+	test('unapplyEdits reverses a targeted hunk', () => {
+		const before = 'keep\nold\nkeep';
+		const after = applyEdits(before, [{ old_string: 'old', new_string: 'added' }]);
+		assert.strictEqual(unapplyEdits(after, [{ old_string: 'old', new_string: 'added' }]), before);
 	});
 });
 

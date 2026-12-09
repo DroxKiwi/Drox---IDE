@@ -409,7 +409,7 @@ impl EngineRuntime {
                 work_plan_frame: false,
                 analysis_frame: false,
                 doc_ingestion_frame: false,
-                session_intent_preclassified: false,
+                session_intent_preclassified: true,
                 explore_execution: false,
                 // Pas de sélecteur de profil hors IDE : CORE complet = protocole complet.
                 engine_profile: drox_engine::EngineProfile::CloudFull.id().to_string(),
@@ -628,7 +628,7 @@ fn build_permission_engine(
 
 async fn build_system_prompt(
     workspace: &Utf8PathBuf,
-    workspace_map: &WorkspaceMapStore,
+    _workspace_map: &WorkspaceMapStore,
     drox_ignore: &DroxIgnoreMatcher,
 ) -> anyhow::Result<String> {
     let mem = drox_engine::load_memdir(workspace.as_path()).await?;
@@ -657,14 +657,5 @@ async fn build_system_prompt(
     }
     system.push_str("\n\n");
     system.push_str(&drox_ignore.format_for_prompt());
-    if let Some(block) = workspace_map.format_for_prompt() {
-        system.push_str("\n\n");
-        system.push_str(&block);
-    }
-    let guidance = prompts::render_tool_guidance(["bash", "file_write", "file_edit"]);
-    if !guidance.is_empty() {
-        system.push_str("\n\n");
-        system.push_str(&guidance);
-    }
     Ok(system)
 }

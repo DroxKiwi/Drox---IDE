@@ -16,7 +16,14 @@ import { IConfigurationService } from '../../../../../platform/configuration/com
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
+import { URI } from '../../../../../base/common/uri.js';
+import { join } from '../../../../../base/common/path.js';
+import { IFileService } from '../../../../../platform/files/common/files.js';
+import { IWorkspaceContextService } from '../../../../../platform/workspace/common/workspace.js';
 import { formatDroxContextUsageStatFromConfig, formatDroxCycleElapsed } from '../../common/droxChatUiStatsFormat.js';
+import { parseDroxSessionUiStats } from '../../common/droxSession.js';
+import { droxWorkspaceSessionsDir } from '../../common/droxWorkspacePaths.js';
+import { getDroxSessionsProviderInstance } from '../../../../../sessions/contrib/providers/drox/browser/droxSessionsProviderAccessor.js';
 import { droxContextFillPercent } from '../../common/droxNumCtx.js';
 import { isDroxNativeChatStackEnabled } from '../../common/droxAgentsConfiguration.js';
 import { DroxChatSessionUri, shouldMountDroxComposerChrome } from '../../common/droxAgentsSession.js';
@@ -24,9 +31,23 @@ import { IDroxAgentsChatUiStatsService } from './droxAgentsChatUiStatsService.js
 import { IDroxChatSessionService } from '../../common/droxChatSessionService.js';
 import { DroxSlashHostMessage, IDroxSlashCommandService } from '../../common/droxSlashCommandService.js';
 import { IChatService } from '../../../chat/common/chatService/chatService.js';
-import { IChatWidgetService } from '../../../chat/browser/chat.js';
+import { IChatWidgetService, type IChatWidget } from '../../../chat/browser/chat.js';
 
 const $ = dom.$;
+
+export async function readDroxSessionUiStatsFile(
+	fileService: IFileService,
+	workspacePath: string,
+	sessionId: string,
+): Promise<ReturnType<typeof parseDroxSessionUiStats>> {
+	try {
+		const uri = URI.file(join(droxWorkspaceSessionsDir(workspacePath), `${sessionId}.ui-stats.json`));
+		const raw = (await fileService.readFile(uri)).value.toString();
+		return parseDroxSessionUiStats(raw);
+	} catch {
+		return undefined;
+	}
+}
 
 export class DroxAgentsChatStatusBar extends Disposable {
 
@@ -48,6 +69,8 @@ export class DroxAgentsChatStatusBar extends Disposable {
 		@IChatService private readonly chatService: IChatService,
 		@IChatWidgetService private readonly chatWidgetService: IChatWidgetService,
 		@INotificationService private readonly notificationService: INotificationService,
+		@IFileService private readonly fileService: IFileService,
+		@IWorkspaceContextService private readonly workspaceContextService: IWorkspaceContextService,
 	) {
 		super();
 
@@ -99,7 +122,38 @@ export class DroxAgentsChatStatusBar extends Disposable {
 		}));
 
 		this._register(this.uiStatsService.onDidChange(() => this._render()));
+		const hookWidget = (widget: { onDidChangeViewModel: IChatWidget['onDidChangeViewModel'] }) => {
+			this._register(widget.onDidChangeViewModel(() => this._restoreGaugeFromDisk()));
+		};
+		const current = this.chatWidgetService.lastFocusedWidget;
+		if (current) {
+			hookWidget(current);
+		}
+		this._register(this.chatWidgetService.onDidAddWidget(widget => {
+			hookWidget(widget);
+			this._restoreGaugeFromDisk();
+		}));
+		this._register(this.chatWidgetService.onDidChangeFocusedSession(() => this._restoreGaugeFromDisk()));
+		this._restoreGaugeFromDisk();
 		this._render();
+	}
+
+	/** Le modèle a déjà écrit `*.ui-stats.json` ; le widget restauré ne repasse pas par l’historique. */
+	private _restoreGaugeFromDisk(): void {
+		const resource = this.chatWidgetService.lastFocusedWidget?.viewModel?.sessionResource;
+		const sessionId = resource ? DroxChatSessionUri.parseSessionId(resource) : undefined;
+		const workspacePath = resource
+			? (getDroxSessionsProviderInstance()?.getSessionWorkspacePath(resource)
+				?? this.workspaceContextService.getWorkspace().folders[0]?.uri.fsPath)
+			: undefined;
+		if (!sessionId || !workspacePath) {
+			return;
+		}
+		void readDroxSessionUiStatsFile(this.fileService, workspacePath, sessionId).then(stats => {
+			if (stats && stats.ctx > 0) {
+				this.uiStatsService.setContextGauge(stats.ctx, 0);
+			}
+		});
 	}
 
 	private _render(): void {

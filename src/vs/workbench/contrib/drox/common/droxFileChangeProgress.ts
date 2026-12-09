@@ -8,23 +8,26 @@
 import { VSBuffer } from '../../../../base/common/buffer.js';
 import { join } from '../../../../base/common/path.js';
 import { URI } from '../../../../base/common/uri.js';
-import { localize } from '../../../../nls.js';
 import { IFileService } from '../../../../platform/files/common/files.js';
 import { ChatExternalEditKind, IChatExternalEdit, IChatProgress } from '../../chat/common/chatService/chatService.js';
-import { DroxCommands } from './drox.js';
 import { droxNativeFileChangeMarkdownProgress } from './droxNativeFileChangeMarkdown.js';
+import { parseFileEditInput, unapplyEdits } from './droxFileEdit.js';
 import {
 	extractOutputPath,
 	IDroxFileChangePayload,
 	resolveFileChangePayload,
+	resolveWorkspaceFilePath,
 } from './droxFileChange.js';
 import {
 	inferFileToolName,
 	isFileMutationToolName,
+	normalizeToolArguments,
 	normalizeToolFinishOutput,
+	toolArgPath,
 	toolOutputIndicatesApplied,
 } from './droxFileMutation.js';
 import { normalizeWindowsFsPath } from './droxPathUtil.js';
+import { reconstructBeforeFromUnifiedDiff } from './droxUnifiedDiff.js';
 import { IDroxRunRevertService } from './droxRunRevertService.js';
 
 export interface IDroxFileChangeResolution {
@@ -36,6 +39,23 @@ export interface IDroxFileChangeResolution {
 export interface IDroxResolveFileChangeDeps {
 	readonly fileService: IFileService;
 	readonly runRevertService: IDroxRunRevertService;
+}
+
+/** Lit le fichier **avant** que le moteur n'applique `file_edit` / `file_write`. */
+export async function captureFileMutationBeforeFromArgs(
+	deps: IDroxResolveFileChangeDeps,
+	workspaceRoot: string | undefined,
+	args: unknown,
+): Promise<void> {
+	if (!workspaceRoot) {
+		return;
+	}
+	const rel = toolArgPath(args);
+	if (!rel) {
+		return;
+	}
+	const abs = resolveWorkspaceFilePath(workspaceRoot, rel) || rel;
+	await deps.runRevertService.captureBeforeWrite(workspaceRoot, abs);
 }
 
 async function readAfterContent(
@@ -57,6 +77,52 @@ async function readAfterContent(
 	}
 }
 
+/**
+ * Texte du fichier *avant ce* `file_edit`.
+ * 1. `before_content` du moteur
+ * 2. inverse des hunks `old_string` / `new_string`
+ * 3. inverse du diff unifié renvoyé par l'outil
+ * 4. capture disque seulement si elle diffère du fichier déjà écrit
+ */
+function resolveFileEditBefore(
+	afterContent: string,
+	pendingArgs: unknown,
+	out: Record<string, unknown>,
+	captured: string | undefined,
+): string | undefined {
+	if (typeof out.before_content === 'string' && out.before_content !== afterContent) {
+		return out.before_content;
+	}
+	const fromEdits = tryUnapplyFileEdit(afterContent, pendingArgs);
+	if (fromEdits !== undefined) {
+		return fromEdits;
+	}
+	if (typeof out.diff === 'string' && out.diff.includes('@@')) {
+		const fromDiff = reconstructBeforeFromUnifiedDiff(afterContent, out.diff);
+		if (fromDiff !== undefined && fromDiff !== afterContent) {
+			return fromDiff;
+		}
+	}
+	if (captured !== undefined && captured !== afterContent && captured.length > 0) {
+		return captured;
+	}
+	return undefined;
+}
+
+function tryUnapplyFileEdit(afterContent: string, pendingArgs: unknown): string | undefined {
+	const args = normalizeToolArguments(pendingArgs) ?? pendingArgs;
+	try {
+		const parsed = parseFileEditInput(args);
+		const reconstructed = unapplyEdits(afterContent, parsed.edits);
+		if (reconstructed !== afterContent) {
+			return reconstructed;
+		}
+	} catch {
+		return undefined;
+	}
+	return undefined;
+}
+
 function sanitizeSnapshotToolId(toolId: string): string {
 	return String(toolId || 'tool').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 120);
 }
@@ -66,6 +132,7 @@ async function writeBeforeSnapshotUri(
 	workspaceRoot: string | undefined,
 	toolId: string,
 	beforeContent: string,
+	afterContent?: string,
 ): Promise<URI | undefined> {
 	if (!workspaceRoot || !beforeContent) {
 		return undefined;
@@ -76,6 +143,10 @@ async function writeBeforeSnapshotUri(
 	const parent = URI.file(join(workspaceRoot, '.drox', 'diff-snapshots'));
 	await fileService.createFolder(parent);
 	await fileService.writeFile(uri, VSBuffer.fromString(beforeContent));
+	if (afterContent) {
+		const afterUri = URI.file(join(workspaceRoot, '.drox', 'diff-snapshots', `${safeId}.after`));
+		await fileService.writeFile(afterUri, VSBuffer.fromString(afterContent));
+	}
 	return uri;
 }
 
@@ -112,26 +183,10 @@ export function fileChangeToExternalEdit(
 
 export function fileChangeResolutionToChatProgress(resolution: IDroxFileChangeResolution): IChatProgress[] {
 	const tid = String(resolution.change.toolId || '').trim();
-	const parts: IChatProgress[] = [
+	return [
 		fileChangeToExternalEdit(resolution.change, tid, resolution.beforeSnapshotUri),
 		droxNativeFileChangeMarkdownProgress(resolution.change),
 	];
-	if (resolution.canUndo && tid) {
-		parts.push({
-			kind: 'command',
-			command: {
-				id: DroxCommands.UndoFileChange,
-				title: localize('drox.fileChange.undo', 'Undo file change'),
-				arguments: [tid],
-			},
-			additionalCommands: [{
-				id: DroxCommands.RedoFileChange,
-				title: localize('drox.fileChange.redo', 'Redo file change'),
-				arguments: [tid],
-			}],
-		});
-	}
-	return parts;
 }
 
 export async function resolveDroxFileChangeAfterToolFinish(
@@ -162,7 +217,17 @@ export async function resolveDroxFileChangeAfterToolFinish(
 		return null;
 	}
 	const tid = String(options.toolId || '').trim();
-	const captured = deps.runRevertService.getCapturedBefore(filePath);
+	const absPath = resolveWorkspaceFilePath(options.workspaceRoot, filePath) || filePath;
+	const captured = deps.runRevertService.getCapturedBefore(absPath)
+		?? deps.runRevertService.getCapturedBefore(filePath);
+	const afterContent = applied ? await readAfterContent(deps.fileService, absPath, out) : '';
+	let beforeContent = captured?.beforeContent;
+	let hadFile = captured?.hadFile ?? false;
+	if (name === 'file_edit' && afterContent) {
+		const resolved = resolveFileEditBefore(afterContent, options.pendingArgs, out, beforeContent);
+		beforeContent = resolved;
+		hadFile = resolved !== undefined;
+	}
 	const changeBase = await resolveFileChangePayload(
 		options.workspaceRoot,
 		name,
@@ -173,32 +238,30 @@ export async function resolveDroxFileChangeAfterToolFinish(
 			cancelled: out.cancelled === true,
 			proposed: out.proposed === true,
 		},
-		async (absPath) => readAfterContent(deps.fileService, absPath, out),
-		captured?.beforeContent ?? '',
+		async () => afterContent,
+		beforeContent ?? '',
 	);
 	if (!changeBase) {
 		return null;
 	}
 	let canUndo = false;
 	let beforeSnapshotUri: URI | undefined;
-	if (applied && tid && tid !== '?') {
-		const afterContent = await readAfterContent(deps.fileService, filePath, out);
-		if (captured && afterContent.length > 0) {
-			deps.runRevertService.trackFileChange({
-				toolId: tid,
-				absPath: filePath,
-				beforeContent: captured.beforeContent,
-				afterContent,
-				hadFile: captured.hadFile,
-			});
-			canUndo = true;
-			beforeSnapshotUri = await writeBeforeSnapshotUri(
-				deps.fileService,
-				options.workspaceRoot,
-				tid,
-				captured.beforeContent,
-			);
-		}
+	if (applied && tid && tid !== '?' && beforeContent !== undefined && afterContent.length > 0) {
+		deps.runRevertService.trackFileChange({
+			toolId: tid,
+			absPath,
+			beforeContent,
+			afterContent,
+			hadFile,
+		});
+		canUndo = true;
+		beforeSnapshotUri = await writeBeforeSnapshotUri(
+			deps.fileService,
+			options.workspaceRoot,
+			tid,
+			beforeContent,
+			afterContent,
+		);
 	}
 	return {
 		change: {
@@ -219,6 +282,14 @@ export function resolveDroxBeforeSnapshotUri(workspaceRoot: string | undefined, 
 	}
 	const safeId = sanitizeSnapshotToolId(toolId);
 	return URI.file(join(workspaceRoot, '.drox', 'diff-snapshots', `${safeId}.before`));
+}
+
+export function resolveDroxAfterSnapshotUri(workspaceRoot: string | undefined, toolId: string | undefined): URI | undefined {
+	if (!workspaceRoot || !toolId) {
+		return undefined;
+	}
+	const safeId = sanitizeSnapshotToolId(toolId);
+	return URI.file(join(workspaceRoot, '.drox', 'diff-snapshots', `${safeId}.after`));
 }
 
 export function enrichDroxFileChangeSnapshot(

@@ -28,7 +28,7 @@ suite('droxNativeFileChangeMarkdown', () => {
 		assert.ok(html.includes('fc-rem">-1'));
 		assert.ok(html.includes('diff-add'));
 		assert.ok(html.includes('diff-rem'));
-		assert.ok(html.includes('workbench.action.droxUndoFileChange'));
+		assert.ok(!html.includes('workbench.action.droxUndoFileChange'));
 		assert.ok(html.includes('workbench.action.droxOpenSessionFile'));
 		assert.ok(html.includes('data-path='));
 		assert.ok(html.includes('data-tool-id="tool_1"'));

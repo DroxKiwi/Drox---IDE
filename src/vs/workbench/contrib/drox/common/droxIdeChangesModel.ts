@@ -109,14 +109,8 @@ export async function buildDroxIdeChangesCategories(opts: {
 
 	const roots = await discoverGitRoots(opts.fileService, opts.workspaceFsPath);
 	if (roots.length === 0) {
-		const sessionChanges = buildAggregatedSessionFileChanges(events);
 		return {
-			categories: [{
-				root: undefined,
-				label: 'Changes',
-				branchLabel: undefined,
-				changes: sessionChanges,
-			}],
+			categories: [],
 			branchLabels: [],
 			dirtyPathKeys: undefined,
 		};
