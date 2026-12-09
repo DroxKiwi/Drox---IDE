@@ -183,7 +183,11 @@ export class ChatListWidget extends Disposable {
 	private _lastItem: ChatTreeItem | undefined;
 	private _mostRecentlyFocusedItemIndex: number = -1;
 	private _scrollLock: boolean = true;
+	/** Ignore scroll events from `scrollToEnd` so they do not count as leaving the bottom. */
+	private _programmaticScroll: boolean = false;
 	private _suppressAutoScroll: boolean = false;
+	/** Same slack as webview `#log`: still treated as at-bottom while streaming. */
+	private static readonly NEAR_BOTTOM_PX = 56;
 	private _settingChangeCounter: number = 0;
 	private _visibleChangeCount: number = 0;
 
@@ -228,7 +232,7 @@ export class ChatListWidget extends Disposable {
 	 * Whether the list is scrolled to the bottom.
 	 */
 	get isScrolledToBottom(): boolean {
-		return this._tree.scrollTop + this._tree.renderHeight >= this._tree.scrollHeight - 2;
+		return this._tree.scrollTop + this._tree.renderHeight >= this._tree.scrollHeight - ChatListWidget.NEAR_BOTTOM_PX;
 	}
 
 	/**
@@ -447,6 +451,9 @@ export class ChatListWidget extends Disposable {
 		// Handle scroll events (fire public event and manage scroll-down button)
 		this._register(this._tree.onDidScroll((e) => {
 			this._onDidScroll.fire(e);
+			if (!this._programmaticScroll && e.scrollTopChanged) {
+				this.setScrollLock(this.isScrolledToBottom);
+			}
 			this.updateScrollDownButtonVisibility();
 		}));
 
@@ -715,10 +722,18 @@ export class ChatListWidget extends Disposable {
 	 * Scroll the list to reveal the last item.
 	 */
 	scrollToEnd(): void {
+		if (!this._scrollLock || this._suppressAutoScroll) {
+			return;
+		}
 		if (this._lastItem) {
 			const offset = Math.max(this._lastItem.currentRenderedHeight ?? 0, 1e6);
 			if (this._tree.hasElement(this._lastItem)) {
-				this._tree.reveal(this._lastItem, offset);
+				this._programmaticScroll = true;
+				try {
+					this._tree.reveal(this._lastItem, offset);
+				} finally {
+					this._programmaticScroll = false;
+				}
 			}
 		}
 	}
@@ -732,15 +747,12 @@ export class ChatListWidget extends Disposable {
 	}
 
 	private _withPersistedAutoScroll(fn: () => void): void {
-		if (this._suppressAutoScroll) {
+		if (this._suppressAutoScroll || !this._scrollLock) {
 			fn();
 			return;
 		}
-		const wasScrolledToBottom = this.isScrolledToBottom;
 		fn();
-		if (wasScrolledToBottom) {
-			this.scrollToEnd();
-		}
+		this.scrollToEnd();
 	}
 
 	/**

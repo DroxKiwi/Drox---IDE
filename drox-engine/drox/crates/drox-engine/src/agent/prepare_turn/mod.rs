@@ -21,12 +21,19 @@ pub struct TurnContextLoad {
     pub underestimate_factor: usize,
     pub adjusted_effective_cap: usize,
     pub decision_budget: ContextBudget,
+    /// Ratio estimate → tokens décision (provider calibré, ou pessimiste 1er tour).
+    pub token_ratio: f64,
 }
 
 impl TurnContextLoad {
     #[must_use]
+    pub fn decision_tokens(&self) -> usize {
+        calibrated_used(self.estimate.request_tokens, self.token_ratio)
+    }
+
+    #[must_use]
     pub fn warning_state(&self) -> WarningState {
-        self.decision_budget.evaluate(self.estimate.request_tokens)
+        self.decision_budget.evaluate(self.decision_tokens())
     }
 }
 
@@ -83,7 +90,25 @@ pub fn calibrated_used(request_tokens: usize, token_ratio: f64) -> usize {
     (request_tokens as f64 * token_ratio).round() as usize
 }
 
-/// Charge complète pour décisions snip / compaction (seuils 90 % / 97 % sur `request_tokens`).
+/// Ratio tokenizer inconnu (premier appel) : chars/3 sous-compte souvent Qwen / Llama.
+pub const FIRST_TURN_PESSIMISTIC_RATIO: f64 = 2.0;
+
+/// Ratio appliqué à l'estimateur pour décider compact / blocage **avant** HTTP.
+#[must_use]
+pub fn decision_token_ratio(stored_ratio: f64, previous_provider_input: usize) -> f64 {
+    let stored = if stored_ratio.is_finite() && stored_ratio > 0.0 {
+        stored_ratio
+    } else {
+        1.0
+    };
+    if previous_provider_input == 0 {
+        stored.max(FIRST_TURN_PESSIMISTIC_RATIO)
+    } else {
+        stored
+    }
+}
+
+/// Charge complète pour décisions snip / compaction (seuils 85 % / 97 % sur tokens calibrés).
 #[must_use]
 pub fn load_turn_context(
     policy: &ContextPolicy,
@@ -91,9 +116,11 @@ pub fn load_turn_context(
     tool_specs: &[ToolSpec],
     extra_system_chars: Option<&str>,
     previous_provider_input: usize,
+    stored_token_ratio: f64,
 ) -> TurnContextLoad {
     let estimate =
         estimate_request_load(policy, messages_for_model, tool_specs, extra_system_chars);
+    let token_ratio = decision_token_ratio(stored_token_ratio, previous_provider_input);
     let underestimate_factor =
         input_underestimate_factor(previous_provider_input, estimate.request_tokens);
     let raw = policy.budget().effective_window();
@@ -105,6 +132,7 @@ pub fn load_turn_context(
         underestimate_factor,
         adjusted_effective_cap,
         decision_budget,
+        token_ratio,
     }
 }
 
@@ -153,8 +181,20 @@ mod tests {
                 parameters: serde_json::json!({"type": "object", "properties": {}}),
             });
         }
-        let load = load_turn_context(&policy, &messages, &tools, None, 45_000);
+        let load = load_turn_context(&policy, &messages, &tools, None, 45_000, 1.0);
         assert!(load.estimate.request_tokens > load.estimate.message_tokens);
         assert!(load.warning_state().above_autocompact);
+    }
+
+    #[test]
+    fn first_turn_pessimistic_ratio_triggers_before_raw_estimate() {
+        let policy = ContextPolicy::for_model_context_window(32_768);
+        let messages = vec![Message::user("x".repeat(12_000))];
+        let tools = Vec::new();
+        let raw = load_turn_context(&policy, &messages, &tools, None, 1, 1.0);
+        let first = load_turn_context(&policy, &messages, &tools, None, 0, 1.0);
+        assert_eq!(first.token_ratio, FIRST_TURN_PESSIMISTIC_RATIO);
+        assert_eq!(first.decision_tokens(), calibrated_used(first.estimate.request_tokens, 2.0));
+        assert!(first.decision_tokens() > raw.decision_tokens() || raw.token_ratio <= 1.0);
     }
 }

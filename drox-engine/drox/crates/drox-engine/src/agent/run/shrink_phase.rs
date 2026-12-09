@@ -32,6 +32,7 @@ impl Agent {
         messages: &[Message],
         tool_specs: &[ToolSpec],
         last_turn_input_tokens: usize,
+        last_token_ratio: f64,
     ) -> TurnContextLoad {
         let transport = history_transport::for_model(messages);
         load_turn_context(
@@ -40,10 +41,11 @@ impl Agent {
             tool_specs,
             None,
             last_turn_input_tokens,
+            last_token_ratio,
         )
     }
 
-    /// Hot snip → microcompact → snip → live/basic ; applique le blocage 97 %.
+    /// Hot snip → microcompact → snip → live/basic ; compact pre-request 85 % ; blocage 97 %.
     pub(crate) async fn run_shrink_phase(
         &self,
         messages: &mut Vec<Message>,
@@ -53,6 +55,7 @@ impl Agent {
         transcript_cursor: &mut usize,
         leading_injected_systems: usize,
         last_turn_input_tokens: usize,
+        last_token_ratio: f64,
     ) -> Result<PrepareShrinkOutcome, ()> {
         let Some(policy) = self.config.context.as_ref() else {
             return Ok(PrepareShrinkOutcome {
@@ -62,9 +65,15 @@ impl Agent {
             });
         };
         let provider_floor = last_turn_input_tokens.saturating_div(MAX_INPUT_UNDERESTIMATE_FACTOR);
-        let mut load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens);
+        let mut load = self.turn_context_load(
+            policy,
+            messages,
+            tool_specs,
+            last_turn_input_tokens,
+            last_token_ratio,
+        );
         let mut decision_policy = policy.with_decision_budget(load.decision_budget.clone());
-        let mut request_tokens = load.estimate.request_tokens;
+        let mut request_tokens = load.decision_tokens();
         let mut disk_dirty = false;
         let mut did_compact = false;
 
@@ -84,6 +93,7 @@ impl Agent {
                     disk_dirty,
                     policy,
                     last_turn_input_tokens,
+                    last_token_ratio,
                     provider_floor,
                     request_tokens,
                     did_compact,
@@ -91,9 +101,15 @@ impl Agent {
                 .await;
         }
         if let Some(mc) = policy.maybe_microcompact(messages) {
-            load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens);
+            load = self.turn_context_load(
+                policy,
+                messages,
+                tool_specs,
+                last_turn_input_tokens,
+                last_token_ratio,
+            );
             decision_policy = policy.with_decision_budget(load.decision_budget.clone());
-            request_tokens = load.estimate.request_tokens;
+            request_tokens = load.decision_tokens();
             debug!(
                 tools_cleared = mc.tools_cleared,
                 blocks_cleared = mc.blocks_cleared,
@@ -114,6 +130,7 @@ impl Agent {
                         disk_dirty,
                         policy,
                         last_turn_input_tokens,
+                        last_token_ratio,
                         provider_floor,
                         request_tokens,
                         did_compact,
@@ -123,9 +140,15 @@ impl Agent {
         }
         if let Some(report) = policy.maybe_snip(messages) {
             let tokens_before_snip = request_tokens;
-            load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens);
+            load = self.turn_context_load(
+                policy,
+                messages,
+                tool_specs,
+                last_turn_input_tokens,
+                last_token_ratio,
+            );
             decision_policy = policy.with_decision_budget(load.decision_budget.clone());
-            request_tokens = load.estimate.request_tokens;
+            request_tokens = load.decision_tokens();
             debug!(
                 tokens_before = tokens_before_snip,
                 tokens_after = request_tokens,
@@ -154,6 +177,7 @@ impl Agent {
                     disk_dirty,
                     policy,
                     last_turn_input_tokens,
+                    last_token_ratio,
                     provider_floor,
                     request_tokens,
                     did_compact,
@@ -175,8 +199,8 @@ impl Agent {
                     disk_dirty = true;
                     did_compact = true;
                     load =
-                        self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens);
-                    request_tokens = load.estimate.request_tokens;
+                        self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens, last_token_ratio);
+                    request_tokens = load.decision_tokens();
                     let freed = basic.tokens_before.saturating_sub(basic.tokens_after);
                     let _ = tx
                         .send(Ok(AgentEvent::ContextSnip {
@@ -197,6 +221,7 @@ impl Agent {
                     disk_dirty,
                     policy,
                     last_turn_input_tokens,
+                    last_token_ratio,
                     provider_floor,
                     request_tokens,
                     did_compact,
@@ -216,8 +241,8 @@ impl Agent {
             disk_dirty = true;
             did_compact = true;
             *live_compaction_seq = live_compaction_seq.saturating_add(1);
-            load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens);
-            request_tokens = load.estimate.request_tokens;
+            load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens, last_token_ratio);
+            request_tokens = load.decision_tokens();
             let transcript_sid = self
                 .config
                 .transcript_session_id
@@ -262,6 +287,7 @@ impl Agent {
             disk_dirty,
             policy,
             last_turn_input_tokens,
+            last_token_ratio,
             provider_floor,
             request_tokens,
             did_compact,
@@ -279,14 +305,15 @@ impl Agent {
         disk_dirty: bool,
         policy: &crate::context_policy::ContextPolicy,
         last_turn_input_tokens: usize,
+        last_token_ratio: f64,
         provider_floor: usize,
         _request_tokens_hint: usize,
         mut did_compact: bool,
     ) -> Result<PrepareShrinkOutcome, ()> {
         let mut disk_dirty = disk_dirty;
-        let load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens);
+        let load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens, last_token_ratio);
         let decision_policy = policy.with_decision_budget(load.decision_budget.clone());
-        let mut request_tokens = load.estimate.request_tokens;
+        let mut request_tokens = load.decision_tokens();
         let mut state = load.warning_state();
         if state.at_blocking_limit {
             if let Some(basic) = self
@@ -301,8 +328,8 @@ impl Agent {
             {
                 did_compact = true;
                 let load =
-                    self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens);
-                request_tokens = load.estimate.request_tokens;
+                    self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens, last_token_ratio);
+                request_tokens = load.decision_tokens();
                 let freed = basic.tokens_before.saturating_sub(basic.tokens_after);
                 let _ = tx
                     .send(Ok(AgentEvent::ContextSnip {
@@ -408,14 +435,18 @@ impl Agent {
         transcript_cursor: &mut usize,
         leading_injected_systems: usize,
         last_turn_input_tokens: usize,
+        last_token_ratio: f64,
     ) -> bool {
         let Some(policy) = self.config.context.as_ref() else {
             return false;
         };
         let provider_floor = last_turn_input_tokens.saturating_div(MAX_INPUT_UNDERESTIMATE_FACTOR);
-        let load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens);
+        let load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens, last_token_ratio);
         let decision_policy = policy.with_decision_budget(load.decision_budget.clone());
-        let request_gate = load.estimate.request_tokens.max(last_turn_input_tokens);
+        let request_gate = load
+            .decision_tokens()
+            .max(last_turn_input_tokens)
+            .max(decision_policy.budget().autocompact_threshold());
         let Ok(Some(basic)) = self
             .emit_basic_compact(
                 messages,
@@ -428,8 +459,8 @@ impl Agent {
         else {
             return false;
         };
-        let after_load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens);
-        let request_tokens = after_load.estimate.request_tokens;
+        let after_load = self.turn_context_load(policy, messages, tool_specs, last_turn_input_tokens, last_token_ratio);
+        let request_tokens = after_load.decision_tokens();
         let freed = basic.tokens_before.saturating_sub(basic.tokens_after);
         let _ = tx
             .send(Ok(AgentEvent::ContextSnip {

@@ -152,7 +152,10 @@ impl Agent {
         let options = self.config.chat_options.clone().with_tools(turn_tools);
 
         let stream = match self.llm.stream_chat(transport, options).await {
-            Ok(s) => s,
+            Ok(s) => {
+                st.context_overflow_retry_used = false;
+                s
+            }
             Err(err) => {
                 if err.is_context_length_exceeded() && !st.context_overflow_retry_used {
                     st.context_overflow_retry_used = true;
@@ -169,6 +172,7 @@ impl Agent {
                             &mut st.transcript_cursor,
                             st.leading_injected_systems,
                             st.last_turn_input_tokens,
+                            st.last_token_ratio,
                         )
                         .await
                     {

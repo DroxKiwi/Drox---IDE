@@ -4,7 +4,7 @@
 **Base** : Drox `1.6.14` (`edbe1a091fc` sur `main`, tag `v1.6.14`).
 **Précédent** : [1.6.14](../1.6.14/README.md).
 
-Lot : **contexte**, **scroll** pendant génération, **Keep** diffs agent (run / fichier / hunk).
+Lot : **contexte**, **scroll** pendant génération, **Keep** diffs agent, **diffs fil** repliés (Cursor).
 
 Avancement (cases) : [NOTES.md](NOTES.md#avancement).
 

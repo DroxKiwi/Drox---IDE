@@ -10,7 +10,9 @@
 ## <span style="color:#f85149">Corrections</span>
 
 - <span style="color:#3fb950">+</span> Jauge **ctx** : un seul chiffre (`used / max`), calibré sur le provider — plus de suffixes `estim.` / `provider` qui s’écrasaient.
+- <span style="color:#3fb950">+</span> Compaction **avant** l’appel LLM (seuil 85 % + estimate calibré / pessimiste) ; **une** reprise si le provider refuse encore (overflow / OOM).
+- <span style="color:#3fb950">+</span> Pendant la génération : scroller le fil ne ramène plus en bas tant qu’on n’y est pas (bouton bas / stick).
 
-**Ajouts : 1** · **Suppressions : 0**
+**Ajouts : 3** · **Suppressions : 0**
 
-**Total des ajouts : 3** · **Total des suppressions : 0**
+**Total des ajouts : 5** · **Total des suppressions : 0**

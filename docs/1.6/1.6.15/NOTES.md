@@ -13,9 +13,10 @@ Analyse / comparaison : [CONTEXTE.md](CONTEXTE.md).
 - [x] **1. Jauge** — un `used / max` calibré provider, plus de suffixes `estim.` / `provider`.
 - [x] **2. Interaction jauge** — camembert, hover (compaction), clic = `session.compact`.
 - [x] **3. Chat long** — recherche historique ancien **à la demande**, pas d’heuristique.
-- [ ] **4. Compaction proactive** — compact avant l’appel, anti-OOM (Cline / Pi / OpenCode).
-- [ ] **5. Scroll génération** — plus d’auto-scroll / auto-focus si l’utilisateur a quitté le bas.
+- [x] **4. Compaction proactive** — compact avant l’appel, anti-OOM (Cline / Pi / OpenCode).
+- [x] **5. Scroll génération** — plus d’auto-scroll / auto-focus si l’utilisateur a quitté le bas.
 - [ ] **6. Keep diffs** — Keep all / fichier / hunk (cadrage Cursor).
+- [ ] **7. Diffs dans le fil** — repliés par défaut (Cursor) : aperçu des premières lignes changées, pas de scroll interne ; déplié = diff entier + scroll.
 
 ## Décidé (cadrage utilisateur)
 
@@ -59,6 +60,8 @@ La compaction actuelle (seuil autocompact, chars/3, facteur d’underestimate, b
 
 **Cible** : compact **avant** l’appel, avec **tête** (buffer % de la fenêtre + réserve output), plus **une** reprise si le provider refuse encore (overflow recovery). S’aligner sur ce que font **Cline**, **Pi / OpenClaw**, **OpenCode** — détail dans [CONTEXTE.md](CONTEXTE.md). Pas coller leur TypeScript : contrat, réécrire en Drox.
 
+**Fait** : seuils pre-request sur tokens **calibrés** (ratio provider, ×2 tant qu’aucun `input_tokens`) ; autocompact **85 %** de la fenêtre effective (réserve output déjà ôtée) ; shrink **avant** HTTP ; overflow `context_length` / OOM → **une** recovery basic (flag non reset à chaque itération).
+
 ### 5. Scroll du fil pendant la génération (visuel)
 
 Pendant le stream, scroller le chat haut/bas **sacade** : un auto-scroll / auto-focus ramène en bas (ou re-focus la dernière bulle).
@@ -71,6 +74,8 @@ Pendant le stream, scroller le chat haut/bas **sacade** : un auto-scroll / auto-
 - Bloc « thinking » : auto-scroll interne (`chatThinkingContentPart`) en plus du fil.
 
 **Cible** : si l’utilisateur a quitté le bas du fil, ne plus `reveal` / focuser la dernière bulle jusqu’à ce qu’il y revienne (bouton bas ou stick). Même règle webview `#log` (`logStickToBottom`).
+
+**Fait (native)** : `scrollLock` suit le bas (seuil 56 px) ; molette hors du bas → plus de `scrollToEnd` / `reveal` jusqu’au chevron ou au retour en bas. Webview `#log` déjà sur `logStickToBottom`.
 
 Noté produit : [latest.md](../../releases-notes/latest.md).
 
@@ -88,8 +93,26 @@ L’overlay actuel Changes / Commit n’est **pas** ce contrat (git session, pas
 
 Noté produit : [latest.md](../../releases-notes/latest.md).
 
+### 7. Diffs dans le chat — repliés, puis tout le fichier
+
+Référence visuelle : cartes Cursor (en-tête fichier `+N -M`, corps **diff coloré**, replié).
+
+**Replié (défaut)** :
+
+- Hauteur **bornée** : assez pour voir les **premières lignes réellement modifiées** (hunks `+`/`-`, pas le bruit de contexte), **pas** assez pour voler le scroll du fil.
+- **Pas de scroll interne** sur le bloc (`overflow: hidden`) : la molette continue de scroller **la discussion**.
+- Un clic sur l’en-tête (chevron / nom de fichier) **déplie**.
+
+**Déplié** :
+
+- Tout le diff du fichier.
+- **Scroll interne** autorisé sur ce bloc.
+- Clic fichier → ouvrir dans l’éditeur (déjà vrai, à garder). Keep §6 est un chantier **séparé** (accepter les edits), pas ce chrome.
+
+S’applique au fil **native** (cartes `fileChange` / codeblock diff) **et** webview `#log` (`.msg-file-change`) pour le même contrat.
+
 ## Hors 1.6.15 (sauf si ça bloque le lot)
 
 - Changer le paradigme phases / tools / mémoire workspace.
 - RAG vectoriel **automatique** du message courant (interdit ci-dessus).
-- Refonte UI hors jauge ctx, scroll §5 et Keep §6.
+- Refonte UI hors jauge ctx, scroll §5, Keep §6 et diffs fil §7.

@@ -70,17 +70,38 @@ impl LlmError {
         match self {
             Self::Api { status, body, .. } => {
                 let lower = body.to_ascii_lowercase();
+                let overflow_text = lower.contains("context length")
+                    || lower.contains("maximum context")
+                    || lower.contains("context_window")
+                    || lower.contains("too many tokens")
+                    || lower.contains("prompt is too long")
+                    || lower.contains("prompt too long")
+                    || lower.contains("out of memory")
+                    || lower.contains("n_ctx")
+                    || lower.contains("num_ctx");
                 *status == 413
                     || *status == 422
                     || (*status == 400
                         && (lower.contains("context") || lower.contains("token")))
-                    || lower.contains("context length")
-                    || lower.contains("maximum context")
-                    || lower.contains("context_window")
-                    || lower.contains("too many tokens")
+                    || overflow_text
             }
             Self::RetryExhausted { source, .. } => source.is_context_length_exceeded(),
             _ => false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ollama_oom_body_is_context_overflow() {
+        let err = LlmError::Api {
+            status: 500,
+            body: "model requires more system memory (out of memory, n_ctx too large)".into(),
+            url: "http://localhost/api/chat".into(),
+        };
+        assert!(err.is_context_length_exceeded());
     }
 }

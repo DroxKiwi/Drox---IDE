@@ -352,7 +352,6 @@ impl Agent {
             instruction_delta: super::super::instruction_delta::InstructionDelta::new(),
         };
         for iter in 0..self.config.max_iterations {
-            st.context_overflow_retry_used = false;
             self.drain_background_results(&mut st);
             match self.pre_turn(iter, &mut st, &tx).await {
                 Turn::Stop => return,

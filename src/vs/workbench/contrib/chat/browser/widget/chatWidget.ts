@@ -2197,6 +2197,7 @@ export class ChatWidget extends Disposable implements IChatWidget {
 
 			this.onDidChangeItems();
 			if (events?.some(e => e?.kind === 'addRequest') && this.visible) {
+				this.listWidget.setScrollLock(true);
 				this.listWidget.scrollToEnd();
 			}
 		})));
@@ -2271,6 +2272,7 @@ export class ChatWidget extends Disposable implements IChatWidget {
 
 		if (this.listWidget && this.visible) {
 			this.onDidChangeItems();
+			this.listWidget.setScrollLock(true);
 			this.listWidget.scrollToEnd();
 		}
 
@@ -2954,7 +2956,6 @@ export class ChatWidget extends Disposable implements IChatWidget {
 		const chatSuggestNextWidgetHeight = this.chatSuggestNextWidget.height;
 
 		const inputHeight = this.inputPart.height.get();
-		const lastElementVisible = this.listWidget.isScrolledToBottom;
 		const lastItem = this.listWidget.lastItem;
 
 		const contentHeight = Math.max(0, height - inputHeight - chatSuggestNextWidgetHeight);
@@ -2963,7 +2964,8 @@ export class ChatWidget extends Disposable implements IChatWidget {
 		this.welcomeMessageContainer.style.height = `${contentHeight}px`;
 
 		const lastResponseIsRendering = isResponseVM(lastItem) && lastItem.renderData;
-		if (lastElementVisible && (!lastResponseIsRendering || checkModeOption(this.input.currentModeKind, this.viewOptions.autoScroll))) {
+		const autoScroll = checkModeOption(this.input.currentModeKind, this.viewOptions.autoScroll);
+		if (this.listWidget.scrollLock && (!lastResponseIsRendering || autoScroll)) {
 			this.listWidget.scrollToEnd();
 		}
 		this.listContainer.style.height = `${contentHeight}px`;

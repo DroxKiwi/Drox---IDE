@@ -130,6 +130,7 @@ impl Agent {
                 &mut st.transcript_cursor,
                 st.leading_injected_systems,
                 st.last_turn_input_tokens,
+                st.last_token_ratio,
             )
             .await
         {

@@ -14,10 +14,12 @@
 //! (`autoCompact.ts`) mais légèrement plus prudents pour démarrer.
 //!
 //! Pour les fenêtres utilisateur (`num_ctx`), [`Self::from_user_window`] applique
-//! des ratios type Cline (90 % autocompact, 97 % blocage) sur la fenêtre effective.
+//! des ratios type Cline / Pi (85 % autocompact, 97 % blocage) sur la fenêtre
+//! **effective** (brute − réserve output).
 
-/// Remplissage estimé (%) de la fenêtre effective déclenchant l'autocompact.
-pub const AUTOCOMPACT_FILL_RATIO: usize = 90;
+/// Remplissage estimé (%) de la fenêtre effective déclenchant l'autocompact
+/// (Pi / OpenCode : compact **pre-request** vers ~85 %, tête buffer + réserve output).
+pub const AUTOCOMPACT_FILL_RATIO: usize = 85;
 /// Remplissage estimé (%) au-dessus duquel on refuse un tour LLM sans shrink réussi.
 pub const BLOCKING_FILL_RATIO: usize = 97;
 /// Signaux UI progressifs.
@@ -81,7 +83,7 @@ impl ContextBudget {
         }
     }
 
-    /// Budget aligné sur la fenêtre annoncée (Ollama `num_ctx`) avec ratios 90/97 %
+    /// Budget aligné sur la fenêtre annoncée (Ollama `num_ctx`) avec ratios 85/97 %
     /// sur la fenêtre **effective** (après [`reserved_output`], plafonné).
     ///
     /// Sur grands contextes, les seuils ratio ne sont pas plus laxistes que les
