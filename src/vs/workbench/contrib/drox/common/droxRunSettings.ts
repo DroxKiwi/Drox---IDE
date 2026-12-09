@@ -343,7 +343,7 @@ export function buildAgentRunParams(opts: {
 	// Explicit false so engine skips memdir/archives even if param omitted later.
 	params.memoryEnabled = opts.memoryEnabled === true;
 	if (opts.memoryEnabled !== true) {
-		const memoryTools = ['memory_read', 'memory_list', 'session_note', 'session_search'];
+		const memoryTools = ['memory_read', 'memory_list', 'session_note'];
 		const disabled = Array.isArray(params.disabledTools)
 			? [...(params.disabledTools as string[])]
 			: [];

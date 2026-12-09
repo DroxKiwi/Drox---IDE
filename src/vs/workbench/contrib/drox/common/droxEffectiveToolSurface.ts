@@ -27,7 +27,7 @@ export interface IDroxEffectiveToolSurface {
 	readonly blocked: ReadonlyMap<string, DroxToolBlockReason>;
 }
 
-const MEMORY_FAMILY_TOOLS = ['memory_read', 'memory_list', 'session_note', 'session_search'] as const;
+const MEMORY_FAMILY_TOOLS = ['memory_read', 'memory_list', 'session_note'] as const;
 
 export function computeDroxEffectiveToolSurface(input: IDroxEffectiveToolSurfaceInput): IDroxEffectiveToolSurface {
 	const userDisabled = getDisabledToolNames(input.userDisabled ?? []);

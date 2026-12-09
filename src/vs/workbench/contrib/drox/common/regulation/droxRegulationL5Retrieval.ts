@@ -13,14 +13,14 @@ import { DROX_CODEBASE_RETRIEVAL_HINT } from '../codebase/droxCodebaseContextPac
 import { DroxRegulationL5Module, DroxRegulationModule } from './droxRegulationTypes.js';
 
 const AGGRESSIVE_HINT =
-	'Retrieval required for code/workspace questions: call `codebase_search` (or use injected `@Codebase` context) before guessing paths or APIs. Prefer the local index over speculative answers. Use `grep` only for exact symbol/string literals. Do not confuse with `session_search` (long-term chat memory).';
+	'Retrieval required for code/workspace questions: call `codebase_search` (or use injected `@Codebase` context) before guessing paths or APIs. Prefer the local index over speculative answers. Use `grep` only for exact symbol/string literals. Do not confuse with `session_search` (this chat’s transcript, on demand).';
 
 /** Same pressure when L2 `core` has removed `codebase_search`. */
 const NUDGE_WITHOUT_TOOL =
-	'Workspace retrieval: for intent / behavior questions use the injected `@Codebase` context. Use `grep` for exact symbol/string literals. Do not confuse with `session_search` (long-term chat memory).';
+	'Workspace retrieval: for intent / behavior questions use the injected `@Codebase` context. Use `grep` for exact symbol/string literals. Do not confuse with `session_search` (this chat’s transcript, on demand).';
 
 const AGGRESSIVE_WITHOUT_TOOL =
-	'Retrieval required for code/workspace questions: use the injected `@Codebase` context before guessing paths or APIs. Prefer that context over speculative answers. Use `grep` only for exact symbol/string literals. Do not confuse with `session_search` (long-term chat memory).';
+	'Retrieval required for code/workspace questions: use the injected `@Codebase` context before guessing paths or APIs. Prefer that context over speculative answers. Use `grep` only for exact symbol/string literals. Do not confuse with `session_search` (this chat’s transcript, on demand).';
 
 const HINT: Readonly<Record<DroxRegulationL5Module, string | undefined>> = {
 	/** Soft: no retrieval pressure annex. */

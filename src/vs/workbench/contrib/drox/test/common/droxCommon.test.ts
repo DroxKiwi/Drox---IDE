@@ -665,7 +665,7 @@ suite('Drox — diagnostics → chat', () => {
 		});
 		assert.strictEqual(off.memoryEnabled, false);
 		assert.ok((off.disabledTools as string[]).includes('memory_read'));
-		assert.ok((off.disabledTools as string[]).includes('session_search'));
+		assert.ok(!(off.disabledTools as string[]).includes('session_search'));
 
 		const on = buildAgentRunParams({
 			prompt: 'hi',

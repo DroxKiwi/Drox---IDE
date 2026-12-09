@@ -1079,7 +1079,7 @@ export const droxConfigurationNode: IConfigurationNode = {
 			scope: ConfigurationScope.RESOURCE,
 			markdownDescription: localize(
 				'drox.memory.enabled',
-				'Workspace memory: inject `MEMORY.md` / `DROX.md`, list `.drox/memory/sessions` archives, persist run summaries, and expose `memory_*` / `session_note` / `session_search`. **Off by default (temporary)** — enable when you want cross-run memory again.',
+				'Workspace memory: inject `MEMORY.md` / `DROX.md`, list `.drox/memory/sessions` archives, persist run summaries, and expose `memory_*` / `session_note`. **Off by default (temporary)** — enable when you want cross-run memory again. `session_search` stays available to recall this chat on demand.',
 			),
 		},
 

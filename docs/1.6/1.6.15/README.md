@@ -6,4 +6,6 @@
 
 Lot : **contexte**, **scroll** pendant génération, **Keep** diffs agent (run / fichier / hunk).
 
+Avancement (cases) : [NOTES.md](NOTES.md#avancement).
+
 Notes : [NOTES.md](NOTES.md). Analyse : [CONTEXTE.md](CONTEXTE.md). Notes produit : [latest.md](../../releases-notes/latest.md). Archive 1.6.14 : [archives/1.6.14.md](../../releases-notes/archives/1.6.14.md).

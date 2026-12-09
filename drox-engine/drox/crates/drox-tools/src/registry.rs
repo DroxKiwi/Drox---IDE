@@ -51,7 +51,7 @@ impl ToolRegistry {
     /// - **`session_end`** — enregistré pour cohérence / stub CLI ; **non
     ///   exposé au LLM** (filtré dans `drox-engine::agent::build_tool_specs`) :
     ///   la clôture de session est la commande `/session_end` côté utilisateur.
-    /// - **`session_search`** — recherche mémoire longue (client IDE).
+    /// - **`session_search`** — recherche à la demande dans l’archive de cette discussion.
     /// - **`session_compact`** — compaction transcript `session.compact` (client IDE).
     /// - **`codebase_search`** — index `@Codebase` local (client IDE, CB3).
     #[must_use]

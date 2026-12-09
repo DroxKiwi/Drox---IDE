@@ -62,6 +62,7 @@ impl TranscriptSink for JsonlTranscriptSink {
             .await?;
         f.write_all(line.as_bytes()).await?;
         f.flush().await?;
+        crate::history::append_history_record(&self.path, record).await?;
         Ok(())
     }
 
@@ -113,6 +114,7 @@ pub async fn write_transcript(
     path: &camino::Utf8Path,
     messages: &[Message],
 ) -> Result<(), SessionError> {
+    crate::history::seed_history_if_missing(path).await?;
     if let Some(parent) = path.parent() {
         tokio::fs::create_dir_all(parent.as_std_path()).await?;
     }

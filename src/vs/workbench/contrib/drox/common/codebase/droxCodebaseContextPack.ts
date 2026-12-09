@@ -11,7 +11,7 @@ export const DROX_CODEBASE_AUTO_INJECT_DEFAULT_MAX_HITS = 8;
 export const DROX_CODEBASE_FORCE_INJECT_MAX_HITS = 12;
 
 export const DROX_CODEBASE_RETRIEVAL_HINT =
-	'Workspace retrieval: for intent / behavior questions prefer the local `@Codebase` index (`codebase_search` tool or injected context). Use `grep` for exact symbol/string literals. Do not confuse with `session_search` (long-term chat memory).';
+	'Workspace retrieval: for intent / behavior questions prefer the local `@Codebase` index (`codebase_search` tool or injected context). Use `grep` for exact symbol/string literals. Do not confuse with `session_search` (this chat’s transcript, on demand).';
 
 export interface IDroxCodebaseContextPackResult {
 	readonly text: string;

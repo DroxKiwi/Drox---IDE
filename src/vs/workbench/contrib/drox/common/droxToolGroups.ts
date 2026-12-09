@@ -78,7 +78,7 @@ export const DROX_TOOL_GROUPS: readonly IDroxToolGroup[] = [
 			{ name: 'memory_read', label: 'memory_read', description: localize('drox.tool.memoryRead', 'Read long memory') },
 			{ name: 'memory_list', label: 'memory_list', description: localize('drox.tool.memoryList', 'List memory entries') },
 			{ name: 'session_compact', label: 'session_compact', description: localize('drox.tool.sessionCompact', 'Compact transcript (IDE client)') },
-			{ name: 'session_search', label: 'session_search', description: localize('drox.tool.sessionSearch', 'Search long memory (IDE client)') },
+			{ name: 'session_search', label: 'session_search', description: localize('drox.tool.sessionSearch', 'Search this chat’s archived transcript on demand') },
 		],
 	},
 	{

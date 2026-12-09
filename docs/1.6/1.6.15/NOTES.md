@@ -8,6 +8,15 @@ Notes produit : [latest.md](../../releases-notes/latest.md). Archive de la 1.6.1
 
 Analyse / comparaison : [CONTEXTE.md](CONTEXTE.md).
 
+## Avancement
+
+- [x] **1. Jauge** — un `used / max` calibré provider, plus de suffixes `estim.` / `provider`.
+- [x] **2. Interaction jauge** — camembert, hover (compaction), clic = `session.compact`.
+- [x] **3. Chat long** — recherche historique ancien **à la demande**, pas d’heuristique.
+- [ ] **4. Compaction proactive** — compact avant l’appel, anti-OOM (Cline / Pi / OpenCode).
+- [ ] **5. Scroll génération** — plus d’auto-scroll / auto-focus si l’utilisateur a quitté le bas.
+- [ ] **6. Keep diffs** — Keep all / fichier / hunk (cadrage Cursor).
+
 ## Décidé (cadrage utilisateur)
 
 Quatre chantiers, un même but : **ne plus OOM**, jauge **crédible**, même fil **presque indéfini**.
@@ -41,6 +50,8 @@ Un fil peut vivre **presque indéfiniment**. Exemple : transcript **1M** de toke
 **Autorisé** : un **accès explicite** (question utilisateur → outil / retrieval). L’**embed** du JSONL / des checkpoints de compaction est une piste valable ; ce n’est pas une heuristique de compact, c’est une **recherche à la demande**.
 
 Le transcript compacté **reste sur disque** (Pi/OpenClaw : compact change ce que le modèle *voit*, pas ce qui est *sauvé*). La fenêtre 256k n’efface pas le 1M.
+
+**Fait** : `*.history.jsonl` append-only ; `session_search` lexical sur cette archive, **hors** famille mémoire (toujours exposé) ; appel seulement si l’utilisateur demande un rappel.
 
 ### 4. Compaction **proactive** — s’interdire l’OOM
 

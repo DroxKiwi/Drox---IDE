@@ -310,7 +310,7 @@ tool_prompt!(
 	SESSION_SEARCH_TOOL_ENTRY,
 	"tools.session_search.description",
 	"session_search",
-	"Searches archived session summaries. Returns the closest excerpts. `query`, optional `limit`."
+	"Searches this chat's persistent transcript (including turns dropped from the model window after compact). Call only when the user asks to recall something from this conversation. `query`, optional `limit`. Do not call speculatively."
 );
 
 tool_prompt!(

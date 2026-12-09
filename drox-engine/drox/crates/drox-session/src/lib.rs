@@ -19,6 +19,7 @@ pub mod memory_sessions;
 pub mod paths;
 pub mod record;
 pub mod session_meta;
+pub mod history;
 pub mod transcript;
 pub mod ui_stats;
 pub mod workspace_map;
@@ -38,6 +39,10 @@ pub use memory_sessions::{
 };
 pub use paths::{default_sessions_dir, session_meta_path, session_ui_stats_path, transcript_path};
 pub use record::{ChatMessageRecord, TRANSCRIPT_SCHEMA_VERSION};
+pub use history::{
+    TranscriptSearchHit, append_history_record, history_path_for_transcript,
+    search_session_transcript, seed_history_if_missing,
+};
 pub use transcript::{
     JsonlTranscriptSink, TranscriptSessionConfig, TranscriptSink, read_transcript,
     truncate_after_last_user, write_transcript,

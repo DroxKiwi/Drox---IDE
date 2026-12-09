@@ -42,7 +42,6 @@ import { DroxFileToolHost } from './tools/droxFileToolHost.js';
 import { createDroxFileWriteToolHandler } from './tools/droxFileWriteTool.js';
 import { createDroxSessionCompactToolHandler } from './tools/droxSessionCompactTool.js';
 import { createDroxSessionEndToolHandler } from './tools/droxSessionEndTool.js';
-import { createDroxSessionSearchToolHandler } from './tools/droxSessionSearchTool.js';
 import { createDroxCodebaseSearchToolHandler } from './tools/droxCodebaseSearchTool.js';
 import { createDroxSdtcmAlignToolHandler } from './tools/droxSdtcmAlignTool.js';
 import { createDroxLspToolHandler } from './tools/droxLspTool.js';
@@ -118,11 +117,6 @@ export class DroxClientToolsService extends Disposable implements IDroxClientToo
 		this.registry.register(
 			'session_end',
 			createDroxSessionEndToolHandler(chatSessionService, longMemoryService),
-		);
-
-		this.registry.register(
-			'session_search',
-			createDroxSessionSearchToolHandler(longMemoryService),
 		);
 
 		this.registry.register(
