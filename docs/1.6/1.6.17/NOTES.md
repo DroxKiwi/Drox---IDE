@@ -8,4 +8,4 @@ Notes produit : [latest.md](../../releases-notes/latest.md). Archive de la 1.6.1
 
 ## Avancement
 
-- [ ] Lot à cadrer.
+- [x] **Bash bloqué** : Ctrl+C et fermeture du terminal closent `tool/exec` (`skipped`). Dogfood : la carte quitte « running » et le modèle enchaîne.

@@ -11,6 +11,7 @@ import { ITerminalService } from '../../../../terminal/browser/terminal.js';
 import {
 	clampDroxBashTimeoutMs,
 	createDroxBashStdoutMarker,
+	DROX_BASH_USER_STOPPED,
 	IDroxBashExecResult,
 	wrapDroxBashCommandWithMarker,
 } from '../../../common/droxBash.js';
@@ -184,6 +185,38 @@ export async function runDroxBashInIdeTerminal(
 				};
 				const liveHandle = setInterval(publishLive, LIVE_OUTPUT_POLL_MS);
 				store.add({ dispose: () => clearInterval(liveHandle) });
+
+				// Ctrl+C and closing the panel must end tool/exec. The process
+				// dying alone does not: command detection often never emits a
+				// matching finish (Windows "Terminate batch job (Y/N)?").
+				const settleUserStop = () => {
+					if (active.settled) {
+						return;
+					}
+					publishLive();
+					active.settle({
+						command: opts.command,
+						exit_code: null,
+						stdout: isolateDroxBashCapturedStdout(
+							'',
+							marker,
+							bufferBefore,
+							collectRecentBuffer(instance),
+						),
+						stderr: '',
+						timed_out: false,
+						duration_ms: Date.now() - started,
+						terminal_instance_id: instance.instanceId,
+						error: DROX_BASH_USER_STOPPED,
+						skipped: true,
+					});
+				};
+				store.add(instance.onDidInputData(data => {
+					if (data.includes('\u0003')) {
+						settleUserStop();
+					}
+				}));
+				store.add(instance.onDisposed(() => settleUserStop()));
 
 				try {
 					await instance.runCommand(wrapped, true);

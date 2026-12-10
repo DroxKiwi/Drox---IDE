@@ -4,7 +4,7 @@
 **Base** : Drox `1.6.16` (`3298c006fda` sur `main`, tag `v1.6.16`).
 **Précédent** : [1.6.16](../1.6.16/README.md).
 
-Lot : à cadrer.
+Lot : bash du chat aligné sur l’arrêt réel du terminal.
 
 Avancement (cases) : [NOTES.md](NOTES.md#avancement).
 
