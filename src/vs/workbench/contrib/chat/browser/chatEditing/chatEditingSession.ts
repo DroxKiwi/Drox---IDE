@@ -689,8 +689,10 @@ export class ChatEditingSession extends Disposable implements IChatEditingSessio
 			}
 		}
 
+		const isCreate = edit.editKind === 'create';
+		const seedOriginal = isCreate ? '' : (initialContent || undefined);
 		const telemetryInfo = this._getTelemetryInfoForModel(responseModel);
-		const entry = await this._getOrCreateModifiedFileEntry(edit.uri, NotExistBehavior.Create, telemetryInfo, initialContent || undefined);
+		const entry = await this._getOrCreateModifiedFileEntry(edit.uri, NotExistBehavior.Create, telemetryInfo, seedOriginal);
 		if (!entry) {
 			return;
 		}
@@ -715,7 +717,9 @@ export class ChatEditingSession extends Disposable implements IChatEditingSessio
 			afterContent = this._getCurrentTextOrNotebookSnapshot(entry) ?? '';
 		}
 
-		const baseline = mergingSameRun ? entry.initialContent : initialContent;
+		const baseline = mergingSameRun
+			? entry.initialContent
+			: (isCreate ? '' : initialContent);
 		const missingBefore = !mergingSameRun && edit.editKind === 'edit' && (!baseline || baseline === afterContent);
 		if (missingBefore) {
 			await entry.applyCompletedExternalSnapshots(afterContent, afterContent);
@@ -730,9 +734,9 @@ export class ChatEditingSession extends Disposable implements IChatEditingSessio
 		await entry.applyCompletedExternalSnapshots(baseline, afterContent);
 		const edits = await entry.computeEditsFromSnapshots(baseline, afterContent);
 		this._recordEditOperations(entry, edit.uri, edits, responseModel);
-		const identical = baseline === afterContent;
+		const identical = !isCreate && baseline === afterContent;
 		await entry.acceptStreamingEditsEnd(identical);
-		if (!identical) {
+		if (!identical || (isCreate && afterContent.length > 0)) {
 			entry.notePendingKeep(undoStopId, requestId);
 			entry.enableReviewModeUntilSettled();
 			this._collapseEditorSelection(edit.uri);

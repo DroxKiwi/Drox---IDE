@@ -89,7 +89,7 @@ async function openAbsoluteFileInEditor(
 			logService.warn(`[Drox] openSessionFile openEditor returned empty for ${absPath}`);
 			return;
 		}
-		if (chatEditingService && !applySelection) {
+		if (chatEditingService) {
 			for (const session of chatEditingService.editingSessionsObs.get()) {
 				const entry = session.getEntry(fileUri);
 				if (entry?.state.get() === ModifiedFileEntryState.Modified) {

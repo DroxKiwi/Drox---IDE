@@ -375,6 +375,24 @@
 
 }
 
+.drox-ide-native-chat-active .drox-ide-native-chat .drox-agents-chat-status .stat-ctx.is-clickable:hover,
+.drox-ide-native-chat-active .drox-ide-native-chat .drox-agents-chat-status .stat-ctx.is-arming,
+.drox-ide-native-chat-active .drox-ide-native-chat .drox-agents-chat-status .stat-ctx.is-armed {
+	cursor: pointer;
+}
+
+.drox-ide-native-chat-active .drox-ide-native-chat .drox-agents-chat-status .stat-ctx.is-arming {
+	background-image: linear-gradient(var(--vscode-foreground), var(--vscode-foreground));
+	background-repeat: no-repeat;
+	background-position: left bottom;
+	background-size: 0% 2px;
+	animation: drox-ctx-arm 2s linear forwards;
+}
+
+.drox-ide-native-chat-active .drox-ide-native-chat .drox-agents-chat-status .stat-ctx.is-armed {
+	box-shadow: inset 0 -2px 0 var(--vscode-foreground);
+}
+
 
 
 /* Empty session: keep welcome visible — Drox has no ChatViewPane sessions list to replace it. */

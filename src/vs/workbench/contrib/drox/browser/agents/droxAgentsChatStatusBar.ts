@@ -10,7 +10,8 @@ import * as dom from '../../../../../base/browser/dom.js';
 import { getDefaultHoverDelegate } from '../../../../../base/browser/ui/hover/hoverDelegateFactory.js';
 import { StandardKeyboardEvent } from '../../../../../base/browser/keyboardEvent.js';
 import { KeyCode } from '../../../../../base/common/keyCodes.js';
-import { Disposable, DisposableStore } from '../../../../../base/common/lifecycle.js';
+import { disposableTimeout } from '../../../../../base/common/async.js';
+import { Disposable, DisposableStore, MutableDisposable } from '../../../../../base/common/lifecycle.js';
 import { localize } from '../../../../../nls.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
@@ -34,6 +35,7 @@ import { IChatService } from '../../../chat/common/chatService/chatService.js';
 import { IChatWidgetService, type IChatWidget } from '../../../chat/browser/chat.js';
 
 const $ = dom.$;
+const CTX_COMPACT_ARM_MS = 2000;
 
 export async function readDroxSessionUiStatsFile(
 	fileService: IFileService,
@@ -60,6 +62,8 @@ export class DroxAgentsChatStatusBar extends Disposable {
 	private readonly _ctxPie: HTMLElement;
 	private readonly _ctxEl: HTMLElement;
 	private _compactBusy = false;
+	private _ctxArmed = false;
+	private readonly _ctxArmTimer = this._register(new MutableDisposable());
 
 	constructor(
 		@IDroxAgentsChatUiStatsService private readonly uiStatsService: IDroxAgentsChatUiStatsService,
@@ -106,17 +110,27 @@ export class DroxAgentsChatStatusBar extends Disposable {
 
 		const compactHint = localize(
 			'droxChatCtxCompactHint',
-			'Click to compact the conversation context (same as /compact).',
+			'Hover for 2 seconds, then click to compact the conversation (same as /compact).',
 		);
 		this._register(hoverService.setupManagedHover(getDefaultHoverDelegate('element'), this._ctxStat, () => compactHint));
+		this._register(dom.addDisposableListener(this._ctxStat, dom.EventType.MOUSE_ENTER, () => this._armCtxCompact()));
+		this._register(dom.addDisposableListener(this._ctxStat, dom.EventType.MOUSE_LEAVE, () => this._disarmCtxCompact()));
+		this._register(dom.addDisposableListener(this._ctxStat, dom.EventType.FOCUS, () => this._armCtxCompact()));
+		this._register(dom.addDisposableListener(this._ctxStat, dom.EventType.BLUR, () => this._disarmCtxCompact()));
 		this._register(dom.addDisposableListener(this._ctxStat, 'click', e => {
 			e.preventDefault();
+			if (!this._ctxArmed) {
+				return;
+			}
 			void this._compactFromGauge();
 		}));
 		this._register(dom.addDisposableListener(this._ctxStat, 'keydown', e => {
 			const key = new StandardKeyboardEvent(e);
 			if (key.keyCode === KeyCode.Enter || key.keyCode === KeyCode.Space) {
 				e.preventDefault();
+				if (!this._ctxArmed) {
+					return;
+				}
 				void this._compactFromGauge();
 			}
 		}));
@@ -175,6 +189,25 @@ export class DroxAgentsChatStatusBar extends Disposable {
 				formatDroxContextUsageStatFromConfig(stats.ctx, max),
 			),
 		);
+	}
+
+	private _armCtxCompact(): void {
+		if (this._compactBusy || this._ctxArmed || this._ctxArmTimer.value) {
+			return;
+		}
+		this._ctxStat.classList.add('is-arming');
+		this._ctxArmTimer.value = disposableTimeout(() => {
+			this._ctxArmTimer.clear();
+			this._ctxArmed = true;
+			this._ctxStat.classList.remove('is-arming');
+			this._ctxStat.classList.add('is-armed');
+		}, CTX_COMPACT_ARM_MS);
+	}
+
+	private _disarmCtxCompact(): void {
+		this._ctxArmTimer.clear();
+		this._ctxArmed = false;
+		this._ctxStat.classList.remove('is-arming', 'is-armed');
 	}
 
 	private async _compactFromGauge(): Promise<void> {

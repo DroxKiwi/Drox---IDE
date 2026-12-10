@@ -8,6 +8,7 @@
 import { $ } from '../../../../../base/browser/dom.js';
 import { IActionViewItemOptions } from '../../../../../base/browser/ui/actionbar/actionViewItems.js';
 import { Emitter } from '../../../../../base/common/event.js';
+import { RunOnceScheduler } from '../../../../../base/common/async.js';
 import { Disposable, DisposableStore, MutableDisposable } from '../../../../../base/common/lifecycle.js';
 import { autorun } from '../../../../../base/common/observable.js';
 import { localize, localize2 } from '../../../../../nls.js';
@@ -152,9 +153,13 @@ class DroxIdeGitComposerContribution extends Disposable implements IWorkbenchCon
 	private readonly _hasChangesKey;
 	private readonly _activityBadge = this._register(new MutableDisposable());
 	private _refreshGeneration = 0;
+	private _refreshInFlight = 0;
+	private _refreshQueued = false;
 	private _lastDirtyPathKeys: ReadonlySet<string> | undefined;
 	private _watchedGitRootsKey: string | undefined;
+	private _openedGitRootCount = 0;
 	private readonly _gitRepoStores = this._register(new DisposableStore());
+	private readonly _gitOpenRetry = this._register(new RunOnceScheduler(() => void this._refresh(), 2000));
 
 	constructor(
 		@IConfigurationService private readonly configurationService: IConfigurationService,
@@ -214,33 +219,41 @@ class DroxIdeGitComposerContribution extends Disposable implements IWorkbenchCon
 		try {
 			const roots = await discoverGitRoots(this.fileService, workspaceFsPath);
 			const key = `${workspaceFsPath}\0${roots.map(r => r.toString()).join('|')}`;
-			if (this._watchedGitRootsKey === key) {
+			if (this._watchedGitRootsKey === key && (roots.length === 0 || this._openedGitRootCount >= roots.length)) {
 				return;
 			}
 			this._watchedGitRootsKey = key;
 			this._gitRepoStores.clear();
+			this._openedGitRootCount = 0;
 			for (const root of roots) {
 				const repo = await this.gitService.openRepository(root);
 				if (!repo) {
 					continue;
 				}
-				let skipFirst = true;
+				this._openedGitRootCount++;
 				this._gitRepoStores.add(autorun(reader => {
 					repo.state.read(reader);
-					// Skip the initial autorun tick (setup during refresh) to avoid a nested refresh loop.
-					if (skipFirst) {
-						skipFirst = false;
-						return;
-					}
 					void this._refresh();
 				}));
 			}
+			if (roots.length > 0 && this._openedGitRootCount === 0) {
+				this._watchedGitRootsKey = undefined;
+				this._gitOpenRetry.schedule();
+			} else {
+				this._gitOpenRetry.cancel();
+			}
 		} catch {
-			// ignore watch setup failures
+			this._watchedGitRootsKey = undefined;
+			this._gitOpenRetry.schedule();
 		}
 	}
 
 	private async _refresh(): Promise<void> {
+		if (this._refreshInFlight > 0) {
+			this._refreshQueued = true;
+			return;
+		}
+
 		if (!isDroxIdeNativeChatTabEnabled(this.configurationService)) {
 			this.uiState.setSnapshot(undefined, undefined, []);
 			this._lastDirtyPathKeys = undefined;
@@ -251,16 +264,16 @@ class DroxIdeGitComposerContribution extends Disposable implements IWorkbenchCon
 		const sessionId = this._sessionStore.getActiveSessionId();
 		const sessionResource = sessionId ? DroxChatSessionUri.forSession(sessionId) : undefined;
 		const ws = this.workspaceContextService.getWorkspace().folders[0]?.uri.fsPath;
-		if (!ws || !sessionId || !sessionResource) {
+		if (!ws) {
 			if (generation === this._refreshGeneration) {
 				this.uiState.setSnapshot(undefined, undefined, []);
 			}
 			return;
 		}
 
-		void this._ensureGitWatch(ws);
-
+		this._refreshInFlight++;
 		try {
+			await this._ensureGitWatch(ws);
 			const result = await buildDroxIdeChangesCategories({
 				workspaceFsPath: ws,
 				engineSessionId: sessionId,
@@ -285,6 +298,12 @@ class DroxIdeGitComposerContribution extends Disposable implements IWorkbenchCon
 		} catch {
 			if (generation === this._refreshGeneration) {
 				this.uiState.setSnapshot(sessionResource, undefined, []);
+			}
+		} finally {
+			this._refreshInFlight--;
+			if (this._refreshQueued) {
+				this._refreshQueued = false;
+				void this._refresh();
 			}
 		}
 	}

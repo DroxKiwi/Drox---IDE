@@ -130,7 +130,7 @@ pub async fn session_compact(params: Option<Value>) -> Result<Value, RpcError> {
     if !p.id.starts_with("ses_") {
         return Err(RpcError::new(INVALID_PARAMS, "id must start with `ses_`"));
     }
-    let dir = resolve_session_dir(p.dir)?;
+    let dir = resolve_compact_session_dir(p.dir, p.workspace)?;
     let id = SessionId::from_string(p.id);
     let path = transcript_path(&dir, &id);
     let mut messages = match read_transcript(&path).await {
@@ -214,6 +214,19 @@ pub async fn session_compact(params: Option<Value>) -> Result<Value, RpcError> {
         transcript_rewritten: false,
     };
     serde_json::to_value(dto).map_err(internal)
+}
+
+fn resolve_compact_session_dir(
+    dir: Option<Utf8PathBuf>,
+    workspace: Option<Utf8PathBuf>,
+) -> Result<Utf8PathBuf, RpcError> {
+    if dir.is_some() {
+        return resolve_session_dir(dir);
+    }
+    if let Some(ws) = workspace {
+        return Ok(ws.join(".drox").join("sessions"));
+    }
+    resolve_session_dir(None)
 }
 
 fn extract_objective_from_summary(summary: &str) -> Option<String> {

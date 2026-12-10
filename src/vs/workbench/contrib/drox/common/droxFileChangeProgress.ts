@@ -134,7 +134,10 @@ async function writeBeforeSnapshotUri(
 	beforeContent: string,
 	afterContent?: string,
 ): Promise<URI | undefined> {
-	if (!workspaceRoot || !beforeContent) {
+	if (!workspaceRoot) {
+		return undefined;
+	}
+	if (!beforeContent && !afterContent) {
 		return undefined;
 	}
 	const safeId = sanitizeSnapshotToolId(toolId);
@@ -221,7 +224,7 @@ export async function resolveDroxFileChangeAfterToolFinish(
 	const captured = deps.runRevertService.getCapturedBefore(absPath)
 		?? deps.runRevertService.getCapturedBefore(filePath);
 	const afterContent = applied ? await readAfterContent(deps.fileService, absPath, out) : '';
-	let beforeContent = captured?.beforeContent;
+	let beforeContent = captured?.beforeContent ?? (name === 'file_write' ? '' : undefined);
 	let hadFile = captured?.hadFile ?? false;
 	if (name === 'file_edit' && afterContent) {
 		const resolved = resolveFileEditBefore(afterContent, options.pendingArgs, out, beforeContent);

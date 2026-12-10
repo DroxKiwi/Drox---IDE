@@ -358,7 +358,6 @@ export class ChatEditingCodeEditorIntegration implements IModifiedFileEntryEdito
 			const mightContainNonBasicASCII = diff.originalModel.mightContainNonBasicASCII();
 			const mightContainRTL = diff.originalModel.mightContainRTL();
 			const renderOptions = RenderOptions.fromEditor(this._editor);
-			const editorLineCount = this._editor.getModel()?.getLineCount();
 
 			for (const diffEntry of diff.changes) {
 
@@ -380,8 +379,7 @@ export class ChatEditingCodeEditorIntegration implements IModifiedFileEntryEdito
 							InlineDecorationType.Regular
 						));
 
-						// If the original range is empty, the start line number is 1 and the new range spans the entire file, don't draw an Added decoration
-						if (!(i.originalRange.isEmpty() && i.originalRange.startLineNumber === 1 && i.modifiedRange.endLineNumber === editorLineCount) && !i.modifiedRange.isEmpty()) {
+						if (!i.modifiedRange.isEmpty()) {
 							modifiedVisualDecorations.push({
 								range: i.modifiedRange, options: chatDiffAddDecoration
 							});

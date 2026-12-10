@@ -49,11 +49,14 @@ function isFileChangeMessage(message: DroxHostToWebviewMessage): message is Drox
 
 async function loadSessionChangeEvents(opts: {
 	readonly workspaceFsPath: string;
-	readonly engineSessionId: string;
+	readonly engineSessionId?: string;
 	readonly detailService: IDroxSessionChangesDetailService;
 	readonly sessionService?: IDroxSessionService;
 	readonly panelService?: IDroxSessionChangesPanelService;
 }): Promise<readonly IDroxFileChangePayload[]> {
+	if (!opts.engineSessionId) {
+		return [];
+	}
 	const sessionResource = DroxChatSessionUri.forSession(opts.engineSessionId);
 	const raw = opts.detailService.getSessionChangeEvents(sessionResource);
 	const existing = opts.panelService ? opts.panelService.filterDismissed(sessionResource, raw) : raw;
@@ -95,7 +98,7 @@ function filterEventsToDirtyPaths(
  */
 export async function buildDroxIdeChangesCategories(opts: {
 	readonly workspaceFsPath: string;
-	readonly engineSessionId: string;
+	readonly engineSessionId?: string;
 	readonly fileService: IFileService;
 	readonly gitService: IGitService;
 	readonly detailService: IDroxSessionChangesDetailService;
@@ -103,7 +106,9 @@ export async function buildDroxIdeChangesCategories(opts: {
 	readonly panelService?: IDroxSessionChangesPanelService;
 	readonly previouslyDirtyPathKeys?: ReadonlySet<string>;
 }): Promise<IDroxIdeChangesBuildResult> {
-	const sessionResource = DroxChatSessionUri.forSession(opts.engineSessionId);
+	const sessionResource = opts.engineSessionId
+		? DroxChatSessionUri.forSession(opts.engineSessionId)
+		: undefined;
 	let events = [...(await loadSessionChangeEvents(opts))]
 		.map(change => enrichDroxFileChangeSnapshot(change, opts.workspaceFsPath));
 
@@ -134,7 +139,7 @@ export async function buildDroxIdeChangesCategories(opts: {
 
 	const dirtyPathKeys = anyRootReachable ? gitChangesToDirtyPathKeys(allGit) : undefined;
 
-	if (dirtyPathKeys && opts.previouslyDirtyPathKeys && opts.previouslyDirtyPathKeys.size > 0) {
+	if (sessionResource && opts.engineSessionId && dirtyPathKeys && opts.previouslyDirtyPathKeys && opts.previouslyDirtyPathKeys.size > 0) {
 		const committedKeys = collectCommittedChangeEventKeys(events, opts.previouslyDirtyPathKeys, dirtyPathKeys);
 		if (committedKeys.length > 0) {
 			if (opts.panelService) {

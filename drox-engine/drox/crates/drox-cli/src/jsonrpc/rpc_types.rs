@@ -361,8 +361,13 @@ pub struct SessionTruncateAfterLastUserResult {
 #[serde(rename_all = "camelCase")]
 pub struct SessionCompactParams {
     pub id: String,
+    /// Dossier des transcripts. Prioritaire sur `workspace`.
     #[serde(default)]
     pub dir: Option<Utf8PathBuf>,
+    /// Racine du repo : si `dir` est absent, le transcript est
+    /// `<workspace>/.drox/sessions` (pas `~/.drox/sessions`).
+    #[serde(default)]
+    pub workspace: Option<Utf8PathBuf>,
     #[serde(default)]
     pub server: Option<String>,
     #[serde(default)]

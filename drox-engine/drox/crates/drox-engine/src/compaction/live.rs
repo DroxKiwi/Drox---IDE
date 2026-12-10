@@ -227,11 +227,14 @@ pub async fn compact_until_budget(
     let mc_config = MicrocompactConfig::default();
     let mut last_report: Option<LiveCompactReport> = None;
 
+    // Le surcoût outils/schémas reste. Les messages, eux, doivent pouvoir baisser
+    // après une passe — sinon le chiffre de départ fige la boucle.
+    let initial_msg = policy.count_tokens(messages);
+    let tools_overhead = request_load_tokens
+        .unwrap_or(initial_msg)
+        .saturating_sub(initial_msg);
     let load_tokens = |msgs: &[Message]| -> usize {
-        let msg = policy.count_tokens(msgs);
-        request_load_tokens
-            .map(|r| r.max(msg))
-            .unwrap_or(msg)
+        policy.count_tokens(msgs).saturating_add(tools_overhead)
     };
 
     for _pass in 0..LIVE_COMPACT_MAX_PASSES {

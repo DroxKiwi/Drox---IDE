@@ -86,8 +86,7 @@ impl ContextBudget {
     /// Budget aligné sur la fenêtre annoncée (Ollama `num_ctx`) avec ratios 85/97 %
     /// sur la fenêtre **effective** (après [`reserved_output`], plafonné).
     ///
-    /// Sur grands contextes, les seuils ratio ne sont pas plus laxistes que les
-    /// buffers fixes hérités de [`Self::default`].
+/// Les seuils suivent la fenêtre annoncée (85 % compaction, 97 % blocage).
     #[must_use]
     pub fn from_user_window(num_ctx: usize, reserved_output: usize) -> Self {
         let window_size = num_ctx.max(2048);
@@ -96,27 +95,15 @@ impl ContextBudget {
             .max(512);
         let effective = window_size.saturating_sub(reserved_output);
 
-        let legacy = Self::with_window(window_size.max(Self::default().window_size));
         let ratio_autocompact = effective.saturating_mul(AUTOCOMPACT_FILL_RATIO) / 100;
         let ratio_blocking = effective.saturating_mul(BLOCKING_FILL_RATIO) / 100;
         let ratio_warning = effective.saturating_mul(WARNING_FILL_RATIO) / 100;
         let ratio_error = effective.saturating_mul(ERROR_FILL_RATIO) / 100;
 
-        let autocompact_threshold = if window_size >= Self::default().window_size {
-            ratio_autocompact.min(legacy.autocompact_threshold())
-        } else {
-            ratio_autocompact
-        };
-        let blocking_limit = if window_size >= Self::default().window_size {
-            ratio_blocking.min(legacy.blocking_limit())
-        } else {
-            ratio_blocking
-        };
-
-        let autocompact_buffer = effective.saturating_sub(autocompact_threshold);
-        let manual_compact_buffer = effective.saturating_sub(blocking_limit);
-        let warning_buffer = effective.saturating_sub(ratio_warning.min(legacy.warning_threshold()));
-        let error_buffer = effective.saturating_sub(ratio_error.min(legacy.error_threshold()));
+        let autocompact_buffer = effective.saturating_sub(ratio_autocompact);
+        let manual_compact_buffer = effective.saturating_sub(ratio_blocking);
+        let warning_buffer = effective.saturating_sub(ratio_warning);
+        let error_buffer = effective.saturating_sub(ratio_error);
 
         Self {
             window_size,

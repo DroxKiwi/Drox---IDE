@@ -48,25 +48,6 @@ pub fn input_underestimate_factor(previous_provider_input: usize, request_tokens
         .clamp(1, MAX_INPUT_UNDERESTIMATE_FACTOR)
 }
 
-/// Fenêtre effective ajustée (`raw / factor`), au moins 1 token.
-#[must_use]
-pub fn adjusted_effective_cap(
-    raw_effective_window: usize,
-    request_tokens: usize,
-    previous_provider_input: usize,
-) -> usize {
-    let factor = input_underestimate_factor(previous_provider_input, request_tokens);
-    (raw_effective_window / factor).max(1)
-}
-
-#[must_use]
-fn decision_budget_for_cap(base: &ContextBudget, adjusted_effective_cap: usize) -> ContextBudget {
-    ContextBudget::from_user_window(
-        adjusted_effective_cap.saturating_add(base.reserved_output),
-        base.reserved_output,
-    )
-}
-
 /// Ratio provider / estimateur, borné comme le facteur d'underestimate.
 #[must_use]
 pub fn update_token_ratio(previous: f64, estimate: usize, provider: usize) -> f64 {
@@ -90,21 +71,16 @@ pub fn calibrated_used(request_tokens: usize, token_ratio: f64) -> usize {
     (request_tokens as f64 * token_ratio).round() as usize
 }
 
-/// Ratio tokenizer inconnu (premier appel) : chars/3 sous-compte souvent Qwen / Llama.
-pub const FIRST_TURN_PESSIMISTIC_RATIO: f64 = 2.0;
-
 /// Ratio appliqué à l'estimateur pour décider compact / blocage **avant** HTTP.
+///
+/// Sans mesure provider dans ce run, on garde 1 : doubler l'estimation
+/// affichait ~236 k alors que la jauge provider était à ~115 k.
 #[must_use]
-pub fn decision_token_ratio(stored_ratio: f64, previous_provider_input: usize) -> f64 {
-    let stored = if stored_ratio.is_finite() && stored_ratio > 0.0 {
+pub fn decision_token_ratio(stored_ratio: f64, _previous_provider_input: usize) -> f64 {
+    if stored_ratio.is_finite() && stored_ratio > 0.0 {
         stored_ratio
     } else {
         1.0
-    };
-    if previous_provider_input == 0 {
-        stored.max(FIRST_TURN_PESSIMISTIC_RATIO)
-    } else {
-        stored
     }
 }
 
@@ -123,10 +99,10 @@ pub fn load_turn_context(
     let token_ratio = decision_token_ratio(stored_token_ratio, previous_provider_input);
     let underestimate_factor =
         input_underestimate_factor(previous_provider_input, estimate.request_tokens);
-    let raw = policy.budget().effective_window();
-    let adjusted_effective_cap =
-        adjusted_effective_cap(raw, estimate.request_tokens, previous_provider_input);
-    let decision_budget = decision_budget_for_cap(policy.budget(), adjusted_effective_cap);
+    // Le ratio calibre l'estimation (compteur local vs provider). On ne réduit
+    // pas la fenêtre en plus : sinon 45 % affichés deviennent un blocage.
+    let adjusted_effective_cap = policy.budget().effective_window();
+    let decision_budget = policy.budget().clone();
     TurnContextLoad {
         estimate,
         underestimate_factor,
@@ -146,12 +122,6 @@ mod tests {
         assert_eq!(input_underestimate_factor(40_000, 10_000), 4);
         assert_eq!(input_underestimate_factor(9_000, 10_000), 1);
         assert_eq!(input_underestimate_factor(0, 10_000), 1);
-    }
-
-    #[test]
-    fn adjusted_cap_divides_by_factor() {
-        let cap = adjusted_effective_cap(36_000, 10_000, 40_000);
-        assert_eq!(cap, 9_000);
     }
 
     #[test]
@@ -177,7 +147,7 @@ mod tests {
         for i in 0..120 {
             tools.push(ToolSpec {
                 name: format!("tool_{i}"),
-                description: "x".repeat(400),
+                description: "x".repeat(2_000),
                 parameters: serde_json::json!({"type": "object", "properties": {}}),
             });
         }
@@ -187,14 +157,12 @@ mod tests {
     }
 
     #[test]
-    fn first_turn_pessimistic_ratio_triggers_before_raw_estimate() {
+    fn fresh_run_does_not_double_the_estimate() {
         let policy = ContextPolicy::for_model_context_window(32_768);
         let messages = vec![Message::user("x".repeat(12_000))];
         let tools = Vec::new();
-        let raw = load_turn_context(&policy, &messages, &tools, None, 1, 1.0);
         let first = load_turn_context(&policy, &messages, &tools, None, 0, 1.0);
-        assert_eq!(first.token_ratio, FIRST_TURN_PESSIMISTIC_RATIO);
-        assert_eq!(first.decision_tokens(), calibrated_used(first.estimate.request_tokens, 2.0));
-        assert!(first.decision_tokens() > raw.decision_tokens() || raw.token_ratio <= 1.0);
+        assert_eq!(first.token_ratio, 1.0);
+        assert_eq!(first.decision_tokens(), first.estimate.request_tokens);
     }
 }

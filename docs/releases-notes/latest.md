@@ -2,10 +2,16 @@
 
 ## <span style="color:#3fb950">Nouveautés</span>
 
-**Ajouts : 0**
+- <span style="color:#3fb950">+</span> Jauge **ctx** : survol 2 s (curseur pointeur + barre qui se remplit), puis clic = compaction. Un clic avant la fin du délai ne fait rien.
+
+**Ajouts : 1**
 
 ## <span style="color:#f85149">Corrections</span>
 
-**Ajouts : 0** · **Suppressions : 0**
+- <span style="color:#3fb950">+</span> Changes / Commit / Commit & Push : s’affichent dès qu’un workspace **racine git** a des fichiers non commités — plus seulement après le premier `file_edit` Drox (refresh Git au boot, sans attendre un run).
+- <span style="color:#3fb950">+</span> Clic sur un diff du chat pour un **fichier créé** : hunks vert/rouge (Keep), comme pour une édition d’un fichier déjà existant — plus un simple surlignage de sélection.
+- <span style="color:#3fb950">+</span> Même fil : après un run coupé, on peut **reprendre** et **compacter** (plus d’erreur `session transcript is empty` alors que le fil a déjà des messages ; compact utilisable bien avant 256k).
 
-**Total des ajouts : 0** · **Total des suppressions : 0**
+**Ajouts : 3** · **Suppressions : 0**
+
+**Total des ajouts : 4** · **Total des suppressions : 0**

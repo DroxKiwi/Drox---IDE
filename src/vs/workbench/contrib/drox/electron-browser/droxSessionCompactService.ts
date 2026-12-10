@@ -25,6 +25,7 @@ import {
 
 import { IDroxSessionCompactResult, parseSessionCompactRpcResult } from '../common/droxSessionCompact.js';
 import { llmHeadersForRpc, shouldSendApiKeyRpcParam } from '../common/droxLlmHeaders.js';
+import { droxWorkspaceSessionsDir } from '../common/droxWorkspacePaths.js';
 
 
 
@@ -81,6 +82,7 @@ export class DroxSessionCompactService implements IDroxSessionCompactService {
 				const params: Record<string, unknown> = {
 					id: sessionId,
 					workspace: workspaceUri.fsPath,
+					dir: droxWorkspaceSessionsDir(workspaceUri.fsPath),
 				};
 
 				if (settings.server) {

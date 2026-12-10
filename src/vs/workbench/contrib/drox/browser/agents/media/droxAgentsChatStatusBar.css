@@ -50,10 +50,31 @@
 }
 
 .agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-clickable {
-	cursor: pointer;
 	border-radius: 4px;
 	padding: 1px 4px;
 	margin: -1px -4px;
+}
+
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-clickable:hover,
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-arming,
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-armed {
+	cursor: pointer;
+}
+
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-arming {
+	background-image: linear-gradient(var(--vscode-foreground), var(--vscode-foreground));
+	background-repeat: no-repeat;
+	background-position: left bottom;
+	background-size: 0% 2px;
+	animation: drox-ctx-arm 2s linear forwards;
+}
+
+.agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-armed {
+	box-shadow: inset 0 -2px 0 var(--vscode-foreground);
+}
+
+@keyframes drox-ctx-arm {
+	to { background-size: 100% 2px; }
 }
 
 .agent-sessions-workbench .drox-agents-chat-status .stat-ctx.is-clickable:hover,

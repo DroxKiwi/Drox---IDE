@@ -135,7 +135,15 @@ impl Agent {
             .await
         {
             Err(()) => return Turn::Stop,
-            Ok(outcome) if outcome.blocked => return Turn::Stop,
+            Ok(outcome) if outcome.blocked => {
+                let _ = tx
+                    .send(Err(crate::error::EngineError::Memory(format!(
+                        "Contexte toujours saturé après compaction (~{} tokens). Relance /compact ou démarre un nouveau fil.",
+                        outcome.tokens_after
+                    ))))
+                    .await;
+                return Turn::Stop;
+            }
             Ok(_) => {}
         }
 
