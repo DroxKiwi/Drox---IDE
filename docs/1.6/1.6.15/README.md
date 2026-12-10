@@ -8,4 +8,4 @@ Lot : **contexte**, **scroll** pendant génération, **Keep** diffs agent, **dif
 
 Avancement (cases) : [NOTES.md](NOTES.md#avancement).
 
-Notes : [NOTES.md](NOTES.md). Analyse : [CONTEXTE.md](CONTEXTE.md). Notes produit : [latest.md](../../releases-notes/latest.md). Archive : [archives/1.6.15.md](../../releases-notes/archives/1.6.15.md).
+Notes : [NOTES.md](NOTES.md). Analyse : [CONTEXTE.md](CONTEXTE.md). Notes produit : [archives/1.6.15.md](../../releases-notes/archives/1.6.15.md).
