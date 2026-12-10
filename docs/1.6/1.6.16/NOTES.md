@@ -1,18 +1,18 @@
 # 1.6.16 — notes
 
-**Statut** : **ouverte**.
+**Statut** : **shippé** (`v1.6.16`).
 **Base** : Drox `1.6.15` (`37fb51e2f21` sur `main`, tag `v1.6.15`).
 **Précédent** : [1.6.15](../1.6.15/NOTES.md).
 
-Notes produit : [latest.md](../../releases-notes/latest.md). Archive de la 1.6.15 : [archives/1.6.15.md](../../releases-notes/archives/1.6.15.md).
+Notes produit : [archives/1.6.16.md](../../releases-notes/archives/1.6.16.md). Archive de la 1.6.15 : [archives/1.6.15.md](../../releases-notes/archives/1.6.15.md).
 
 ## Avancement
 
-- [ ] **Changes overlay** : patch posé (refresh Git sans session, watch sans `skipFirst`, retry si le dépôt n’est pas encore ouvert). À dogfood : dépôt dirty dès l’ouverture, avant tout run Drox.
-- [ ] **Clic carte chat → éditeur** : patch posé (`file_write` : baseline vide, Keep pending, décorations ajout). À dogfood : clic sur un fichier **créé** = hunks verts, pas une sélection.
-- [ ] **Compact** : patch posé (`dir` = `<workspace>/.drox/sessions`, moteur accepte aussi `workspace`). À dogfood après rebuild `drox.exe`.
-- [ ] **Run coupé** : si le shrink bloque le tour, le fil reçoit l’erreur « Contexte saturé… /compact » (plus un Stop silencieux). Boucle ~tours 144–156 toujours ouverte. Trash Windows hors transcript.
+- [x] **Changes overlay** : refresh Git sans session, watch sans `skipFirst`, retry si le dépôt n’est pas encore ouvert.
+- [x] **Clic carte chat → éditeur** : `file_write` baseline vide, Keep pending, décorations ajout. Clic sur un fichier créé = hunks verts.
+- [x] **Compact** : `dir` = `<workspace>/.drox/sessions`.
+- [x] **Run coupé** : reprise et compact sur le même fil. Jauge ctx : survol 2 s puis clic.
 
-## Hors 1.6.16 (sauf si ça bloque)
+## Hors 1.6.16
 
-- Build Linux isolé 1.6.15 (`.deb`) — rsync WSL coincé au ship ; à relancer hors de ce lot si besoin.
+- Le `.deb` 1.6.15 n’a pas été publié. Le `.deb` 1.6.16 l’est.

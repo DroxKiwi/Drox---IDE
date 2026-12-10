@@ -23,13 +23,13 @@
 | [**1.6.13/**](1.6.13/README.md) | Catalogue Hugging Face (picker / panneau, pas le header) | **Stable** ([`v1.6.13`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.13)) |
 | [**1.6.14/**](1.6.14/README.md) | Wrap du fil / composer = largeur visible, pas la fenêtre | **Stable** ([`v1.6.14`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.14)) |
 | [**1.6.15/**](1.6.15/README.md) | Contexte, scroll génération, Keep diffs | **Stable** ([`v1.6.15`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.15)) |
-| [**1.6.16/**](1.6.16/README.md) | Changes overlay, clic diffs | **Ouverte** |
+| [**1.6.16/**](1.6.16/README.md) | Changes overlay, clic diffs, compact du fil, jauge ctx | **Stable** ([`v1.6.16`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.16)) |
 
 ---
 
 ## Git — ne pas polluer `main`
 
-`main` = dernier **produit stable shippé** (aujourd’hui [`v1.6.15`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)). Travail en cours : branche `1.6.16`.
+`main` = dernier **produit stable shippé** (aujourd’hui [`v1.6.16`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)). Pas de branche de lot ouverte.
 
 | Branche | Rôle |
 |---------|------|
