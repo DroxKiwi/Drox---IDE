@@ -1,12 +1,12 @@
 {
-  "version": "1.6.15",
-  "released": "2026-12-09",
-  "productVersion": "1.6.15",
+  "version": "1.6.16",
+  "released": "2026-12-10",
+  "productVersion": "1.6.16",
   "platforms": {
     "win32-x64": {
-      "installerUrl": "https://github.com/DroxKiwi/Drox---IDE/releases/download/v1.6.15/Drox-IDE-Setup-1.6.15-win32-x64.exe",
-      "sha256": "5f8044b3e9a8aa762c558cd2e16bed24f8ea66a1da42cb11b9736c5ce07819e0",
-      "sizeBytes": 276344875
+      "installerUrl": "https://github.com/DroxKiwi/Drox---IDE/releases/download/v1.6.16/Drox-IDE-Setup-1.6.16-win32-x64.exe",
+      "sha256": "70922de7cca84ece5db9fa1368287f2a41747292fe9579a2d51288b689a1ee15",
+      "sizeBytes": 276353173
     },
     "linux-x64": {
       "installerUrl": "https://github.com/DroxKiwi/Drox---IDE/releases/download/v1.6.14/Drox-IDE-1.6.14-linux-x64.deb",
@@ -15,5 +15,5 @@
     }
   },
   "mandatory": false,
-  "notesUrl": "https://github.com/DroxKiwi/Drox---IDE/blob/main/stable/1.6.15/RELEASE_NOTES.md"
+  "notesUrl": "https://github.com/DroxKiwi/Drox---IDE/blob/main/stable/1.6.16/RELEASE_NOTES.md"
 }
