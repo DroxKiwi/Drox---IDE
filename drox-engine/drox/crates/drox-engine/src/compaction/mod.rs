@@ -47,8 +47,8 @@ mod tests;
 pub use basic::{try_basic_compact, BasicCompactReport, BASIC_COMPACT_TARGET_RATIO};
 pub use live::{
     choose_live_compact_split_idx, compact_until_budget, format_compact_checkpoint, try_live_compact,
-    LiveCompactReport, CHECKPOINT_MAX_CHARS, LIVE_COMPACT_MAX_PASSES, LIVE_COMPACT_MAX_TAIL_RATIO,
-    LIVE_COMPACT_MIN_PREFIX_TOKENS, LIVE_COMPACT_TAIL_KEEP_MESSAGES,
+    LiveCompactReport, CHECKPOINT_MAX_CHARS, LIVE_COMPACT_MAX_PASSES,
+    LIVE_COMPACT_MIN_PREFIX_TOKENS,
 };
 pub use summarize::summarize_run;
 pub use types::{CompactionConfig, CompactionResult};

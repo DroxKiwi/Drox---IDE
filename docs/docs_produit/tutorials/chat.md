@@ -46,7 +46,7 @@ Le pied de discussion montre deux lectures :
 - **estim.** — compteur interne du moteur (`RoughTokenCounter`) sur le transport envoyé au modèle, après préparation de l’historique.
 - **provider** — ce que le provider a réellement compté. Pour Ollama, c’est `prompt_eval_count` du chunk `done`, qui compte le texte et pas les images mises à part.
 
-Le seuil d’autocompaction n’est pas un nombre fixe. Il vaut la fenêtre moins 33 000 (20 000 réservés à la sortie, 13 000 de marge). Sur 262 144, le moteur compacte autour de 229 000 tokens estimés : il coupe d’abord les résultats d’outils, puis résume l’historique. Le premier message utilisateur est gardé.
+L’autocompaction part à 85 % de la fenêtre utile (fenêtre annoncée moins 20 000 tokens de réponse). Elle résume alors tout l’historique jusqu’au dernier message utilisateur. Ce message et la suite du tour restent en clair, avec le prompt système et les schémas d’outils. Le résumé tient dans un checkpoint court.
 
 ## Images collées dans le chat
 

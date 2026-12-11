@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use drox_llm::LlmClient;
-use drox_types::{Message, Usage};
+use drox_types::{Message, Role, Usage};
 use tracing::{debug, warn};
 
 use crate::context_policy::ContextPolicy;
@@ -12,12 +12,6 @@ use super::basic::try_basic_compact;
 use super::helpers::{extract_metadata, truncate_chars};
 use super::summarize::summarize_run_for_live;
 use super::types::CompactionConfig;
-
-/// Messages conservés en fin d'historique (borne haute ; le split peut réduire la queue).
-pub const LIVE_COMPACT_TAIL_KEEP_MESSAGES: usize = 4;
-
-/// Fraction max de la fenêtre effective pour la queue tail (tokens).
-pub const LIVE_COMPACT_MAX_TAIL_RATIO: f32 = 0.20;
 
 /// Borne basse de jetons (dans `messages[1..split]`) avant d'appeler le LLM.
 pub const LIVE_COMPACT_MIN_PREFIX_TOKENS: usize = 3_000;
@@ -43,44 +37,25 @@ pub struct LiveCompactReport {
     pub files_touched: Vec<String>,
 }
 
-/// Choisit l'index `split` tel que `messages[split..]` soit la queue préservée
-/// et `messages[..split]` le préfixe à résumer (le message `messages[0]`
-/// — en pratique le system prompt — est **toujours** repris tel quel dans
-/// [`try_live_compact`], le résumé porte sur `messages[1..split]`).
+/// Choisit l'index `split` au dernier message utilisateur.
+/// `messages[split..]` reste en clair (cette demande et la suite du tour).
+/// `messages[0]` (prompt système) est repris tel quel. Le résumé porte sur
+/// `messages[1..split]`.
 #[must_use]
 pub fn choose_live_compact_split_idx(
     messages: &[Message],
     policy: &ContextPolicy,
-    tail_keep: usize,
     min_prefix_tokens: usize,
 ) -> Option<usize> {
-    let n = messages.len();
-    if tail_keep == 0 || n <= tail_keep.saturating_add(1) {
-        return None;
-    }
-    let max_tail_tokens = (policy.budget().effective_window() as f32 * LIVE_COMPACT_MAX_TAIL_RATIO)
-        as usize;
-
-    let mut split = n.saturating_sub(tail_keep);
+    let split = messages.iter().rposition(|m| m.role == Role::User)?;
     if split <= 1 {
         return None;
     }
-
-    // Réduire la queue tant qu'elle dépasse le plafond de tokens (augmenter `split`).
-    while split + 1 < n {
-        let tail_tokens = policy.count_tokens(&messages[split..]);
-        if tail_tokens <= max_tail_tokens {
-            break;
-        }
-        split += 1;
-    }
-
     let mid = messages.get(1..split)?;
     if mid.is_empty() {
         return None;
     }
-    let prefix_tokens = policy.count_tokens(mid);
-    if prefix_tokens < min_prefix_tokens {
+    if policy.count_tokens(mid) < min_prefix_tokens {
         return None;
     }
     Some(split)
@@ -164,7 +139,6 @@ pub async fn try_live_compact(
     let split = choose_live_compact_split_idx(
         messages,
         policy,
-        LIVE_COMPACT_TAIL_KEEP_MESSAGES,
         LIVE_COMPACT_MIN_PREFIX_TOKENS,
     )?;
     let old_len = messages.len();
@@ -212,7 +186,8 @@ pub async fn try_live_compact(
     })
 }
 
-/// Microcompact + snip agressif + summarize en boucle jusqu'au seuil ou max passes.
+/// Microcompact + snip, puis un résumé jusqu'au dernier message utilisateur.
+/// Le seuil 85 % déclenche l'appel. Il n'arrête pas le résumé plus tôt.
 pub async fn compact_until_budget(
     llm: &dyn LlmClient,
     compaction_system_prompt: &str,
@@ -223,77 +198,42 @@ pub async fn compact_until_budget(
 ) -> Option<LiveCompactReport> {
     use drox_context::{MicrocompactConfig, microcompact_messages};
 
-    let threshold = policy.budget().autocompact_threshold();
     let mc_config = MicrocompactConfig::default();
-    let mut last_report: Option<LiveCompactReport> = None;
-
-    // Le surcoût outils/schémas reste. Les messages, eux, doivent pouvoir baisser
-    // après une passe — sinon le chiffre de départ fige la boucle.
-    let initial_msg = policy.count_tokens(messages);
-    let tools_overhead = request_load_tokens
-        .unwrap_or(initial_msg)
-        .saturating_sub(initial_msg);
-    let load_tokens = |msgs: &[Message]| -> usize {
-        policy.count_tokens(msgs).saturating_add(tools_overhead)
-    };
-
-    for _pass in 0..LIVE_COMPACT_MAX_PASSES {
-        let tokens_start = load_tokens(messages);
-        if tokens_start < threshold {
-            break;
-        }
-
-        let mc = microcompact_messages(messages, &mc_config);
-        if mc.blocks_cleared > 0 {
-            debug!(
-                tools_cleared = mc.tools_cleared,
-                blocks_cleared = mc.blocks_cleared,
-                "microcompact applied before live compact"
-            );
-        }
-
-        if let Some(report) = policy.maybe_snip_aggressive(messages) {
-            debug!(
-                tokens_freed = report.tokens_freed,
-                blocks_snipped = report.blocks_snipped,
-                "aggressive snip during compact loop"
-            );
-        }
-
-        if load_tokens(messages) < threshold {
-            break;
-        }
-
-        let Some(report) = try_live_compact(
-            llm,
-            compaction_system_prompt,
-            messages,
-            policy,
-            config,
-        )
-        .await
-        else {
-            if let Some(basic) = try_basic_compact(messages, policy, 0, request_load_tokens) {
-                last_report = Some(LiveCompactReport {
-                    tokens_before: basic.tokens_before,
-                    tokens_after: basic.tokens_after,
-                    messages_removed: basic.messages_removed,
-                    usage: None,
-                    summary_text: String::new(),
-                    files_touched: Vec::new(),
-                });
-            }
-            break;
-        };
-
-        let reduced_enough = report.tokens_after < threshold;
-        let meaningful = report.tokens_after * 100
-            < tokens_start.saturating_mul(95);
-        last_report = Some(report);
-        if reduced_enough || !meaningful {
-            break;
-        }
+    let mc = microcompact_messages(messages, &mc_config);
+    if mc.blocks_cleared > 0 {
+        debug!(
+            tools_cleared = mc.tools_cleared,
+            blocks_cleared = mc.blocks_cleared,
+            "microcompact applied before live compact"
+        );
     }
 
-    last_report
+    if let Some(report) = policy.maybe_snip_aggressive(messages) {
+        debug!(
+            tokens_freed = report.tokens_freed,
+            blocks_snipped = report.blocks_snipped,
+            "aggressive snip during compact loop"
+        );
+    }
+
+    if let Some(report) = try_live_compact(
+        llm,
+        compaction_system_prompt,
+        messages,
+        policy,
+        config,
+    )
+    .await
+    {
+        return Some(report);
+    }
+
+    try_basic_compact(messages, policy, 0, request_load_tokens).map(|basic| LiveCompactReport {
+        tokens_before: basic.tokens_before,
+        tokens_after: basic.tokens_after,
+        messages_removed: basic.messages_removed,
+        usage: None,
+        summary_text: String::new(),
+        files_touched: Vec::new(),
+    })
 }

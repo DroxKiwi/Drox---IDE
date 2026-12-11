@@ -141,7 +141,6 @@ fn choose_live_split_none_when_too_few_messages() {
     assert!(choose_live_compact_split_idx(
         &msgs,
         &policy,
-        LIVE_COMPACT_TAIL_KEEP_MESSAGES,
         LIVE_COMPACT_MIN_PREFIX_TOKENS
     )
     .is_none());
@@ -160,7 +159,7 @@ fn format_compact_checkpoint_caps_length() {
 }
 
 #[test]
-fn choose_live_split_shrinks_fat_tail() {
+fn choose_live_split_keeps_last_user_message() {
     let policy = ContextPolicy::new(
         Arc::new(RoughTokenCounter::new(4)),
         ContextBudget::with_window(20_000),
@@ -170,21 +169,12 @@ fn choose_live_split_shrinks_fat_tail() {
     for _ in 0..6 {
         msgs.push(Message::user("u".repeat(500)));
     }
-    for _ in 0..4 {
-        msgs.push(Message::user("z".repeat(12_000)));
-    }
-    let split = choose_live_compact_split_idx(
-        &msgs,
-        &policy,
-        LIVE_COMPACT_TAIL_KEEP_MESSAGES,
-        1_000,
-    )
-    .expect("split");
-    let tail_msgs = msgs.len() - split;
-    assert!(
-        tail_msgs < LIVE_COMPACT_TAIL_KEEP_MESSAGES,
-        "fat tail should shrink below message cap, tail_msgs={tail_msgs}"
-    );
+    msgs.push(Message::assistant("working"));
+    msgs.push(Message::user("current request"));
+    msgs.push(Message::assistant("in flight"));
+    let split = choose_live_compact_split_idx(&msgs, &policy, 100).expect("split");
+    assert_eq!(split, msgs.len() - 2);
+    assert_eq!(msgs[split].role, Role::User);
 }
 
 #[test]
@@ -201,10 +191,10 @@ fn choose_live_split_honours_tail_keep_and_min_prefix_tokens() {
     let split = choose_live_compact_split_idx(
         &msgs,
         &policy,
-        LIVE_COMPACT_TAIL_KEEP_MESSAGES,
         LIVE_COMPACT_MIN_PREFIX_TOKENS,
     )
     .expect("prefix must be fat enough");
-    assert_eq!(split, msgs.len() - LIVE_COMPACT_TAIL_KEEP_MESSAGES);
+    assert_eq!(split, msgs.len() - 1);
+    assert_eq!(msgs[split].role, Role::User);
 }
 

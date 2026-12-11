@@ -75,7 +75,6 @@ pub use agent::{Agent, AgentConfig, AgentStream, EngineProfile};
 pub use compaction::{
     choose_live_compact_split_idx, compact_until_budget, format_compact_checkpoint, summarize_run,
     try_live_compact, CompactionConfig, CHECKPOINT_MAX_CHARS, LIVE_COMPACT_MAX_PASSES,
-    LIVE_COMPACT_MAX_TAIL_RATIO, LIVE_COMPACT_TAIL_KEEP_MESSAGES,
     CompactionResult, LiveCompactReport, LIVE_COMPACT_MIN_PREFIX_TOKENS,
 };
 pub use memory::{MemoryRuntime, MemoryTracker, PersistedRun, persist_run};

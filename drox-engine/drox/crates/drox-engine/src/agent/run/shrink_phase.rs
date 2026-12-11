@@ -119,24 +119,6 @@ impl Agent {
             );
             disk_dirty = true;
             state = load.warning_state();
-            if !state.above_autocompact {
-                return self
-                    .finish_shrink(
-                        messages,
-                        tool_specs,
-                        tx,
-                        transcript_cursor,
-                        leading_injected_systems,
-                        disk_dirty,
-                        policy,
-                        last_turn_input_tokens,
-                        last_token_ratio,
-                        provider_floor,
-                        request_tokens,
-                        did_compact,
-                    )
-                    .await;
-            }
         }
         if let Some(report) = policy.maybe_snip(messages) {
             let tokens_before_snip = request_tokens;
@@ -165,24 +147,6 @@ impl Agent {
             .await
             .map_err(|_| ())?;
             state = load.warning_state();
-        }
-        if !state.above_autocompact {
-            return self
-                .finish_shrink(
-                    messages,
-                    tool_specs,
-                    tx,
-                    transcript_cursor,
-                    leading_injected_systems,
-                    disk_dirty,
-                    policy,
-                    last_turn_input_tokens,
-                    last_token_ratio,
-                    provider_floor,
-                    request_tokens,
-                    did_compact,
-                )
-                .await;
         }
         let Some(memory) = self.config.memory.as_ref() else {
             if state.above_autocompact {
