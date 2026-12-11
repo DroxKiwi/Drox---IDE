@@ -56,6 +56,12 @@ export interface IDroxSessionService {
 
 	appendUiReplayMessage(id: string, workspaceFsPath: string, message: DroxHostToWebviewMessage): Promise<void>;
 
+	/**
+	 * Rejeu avec discard : retire du journal UI et du transcript tout ce qui suit
+	 * les `keepUserTurns` premiers messages utilisateur. Le tour rejoué est réécrit ensuite.
+	 */
+	truncateHistoryBeforeReplay(id: string, workspaceFsPath: string, keepUserTurns: number): Promise<void>;
+
 	readRunRecovery(id: string, workspaceFsPath: string): Promise<IDroxPersistedRunRecovery | undefined>;
 
 	writeRunRecovery(id: string, workspaceFsPath: string, ctx: IDroxPersistedRunRecovery): Promise<void>;

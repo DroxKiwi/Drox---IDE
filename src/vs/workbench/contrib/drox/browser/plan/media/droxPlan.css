@@ -1,0 +1,215 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.drox-plan-editor {
+	height: 100%;
+	overflow: auto;
+	box-sizing: border-box;
+	color: var(--vscode-editor-foreground);
+	background: var(--vscode-editor-background);
+}
+
+.drox-plan-sheet {
+	max-width: 760px;
+	margin: 0 auto;
+	padding: 32px 36px 56px;
+}
+
+.drox-plan-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 8px;
+}
+
+.drox-plan-head-actions {
+	display: flex;
+	flex-shrink: 0;
+	gap: 8px;
+	margin-top: 2px;
+}
+
+.drox-plan-head-status {
+	color: var(--vscode-descriptionForeground);
+	font-size: 12px;
+}
+
+.drox-plan-head-actions .drox-plan-gate-build,
+.drox-plan-head-actions .drox-plan-gate-abandon {
+	border-radius: 4px;
+	padding: 4px 12px;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.drox-plan-head-actions .drox-plan-gate-build {
+	border: 1px solid transparent;
+	background: var(--vscode-button-background);
+	color: var(--vscode-button-foreground);
+}
+
+.drox-plan-head-actions .drox-plan-gate-abandon {
+	border: 1px solid var(--vscode-button-secondaryBorder, transparent);
+	background: var(--vscode-button-secondaryBackground);
+	color: var(--vscode-button-secondaryForeground);
+}
+
+.drox-plan-kicker {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+}
+
+.drox-plan-hint {
+	margin: 4px 0 0;
+	color: var(--vscode-descriptionForeground);
+	font-size: 12px;
+}
+
+.drox-plan-section {
+	margin-top: 22px;
+	padding: 16px 18px 14px;
+	border: 1px solid var(--vscode-panel-border, #6a6a6a);
+	border-radius: 8px;
+	background: var(--vscode-input-background);
+}
+
+.drox-plan-prose {
+	margin-top: 28px;
+	padding: 22px 24px 20px;
+}
+
+.drox-plan-prose .drox-plan-label {
+	margin-bottom: 14px;
+}
+
+.drox-plan-prose .drox-plan-area {
+	font-size: 14px;
+	line-height: 1.75;
+}
+
+.drox-plan-approach-step {
+	display: flex;
+	align-items: flex-start;
+	gap: 14px;
+	margin-top: 18px;
+}
+
+.drox-plan-approach-step:first-of-type {
+	margin-top: 0;
+}
+
+.drox-plan-approach-num {
+	flex: 0 0 1.4em;
+	padding-top: 1px;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.75;
+	color: var(--vscode-editor-foreground);
+}
+
+.drox-plan-approach-step .drox-plan-area {
+	padding-top: 1px;
+}
+
+.drox-plan-label {
+	margin: 0 0 10px;
+	color: var(--vscode-descriptionForeground);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.drox-plan-area {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+	border: none;
+	outline: none;
+	resize: none;
+	overflow: hidden;
+	background: transparent;
+	color: var(--vscode-editor-foreground);
+	font: inherit;
+	line-height: 1.6;
+}
+
+.drox-plan-area:focus,
+.drox-plan-task-field:focus {
+	outline: none;
+}
+
+.drox-plan-section:focus-within {
+	border-color: var(--vscode-focusBorder, var(--vscode-panel-border, #6a6a6a));
+}
+
+.drox-plan-task-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 36px;
+	border-top: 1px solid color-mix(in srgb, var(--vscode-panel-border, #6a6a6a) 70%, transparent);
+}
+
+.drox-plan-task-row:first-child {
+	border-top: none;
+}
+
+.drox-plan-task-index {
+	flex: 0 0 1.4em;
+	color: var(--vscode-descriptionForeground);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+.drox-plan-task-field {
+	flex: 1;
+	min-width: 0;
+	height: 26px;
+	margin: 0;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--vscode-editor-foreground);
+	font: inherit;
+}
+
+.drox-plan-icon-btn,
+.drox-plan-add {
+	border: none;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	cursor: pointer;
+	font: inherit;
+}
+
+.drox-plan-icon-btn {
+	flex: 0 0 22px;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border-radius: 4px;
+	font-size: 16px;
+	line-height: 22px;
+}
+
+.drox-plan-icon-btn:hover,
+.drox-plan-add:hover {
+	color: var(--vscode-foreground);
+	background: var(--vscode-toolbar-hoverBackground);
+}
+
+.drox-plan-add {
+	margin-top: 6px;
+	padding: 4px 6px;
+	border-radius: 4px;
+	font-size: 12px;
+}

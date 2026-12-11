@@ -32,6 +32,7 @@ import '../browser/traffic/droxTraffic.contribution.js';
 import '../browser/ports/droxPorts.contribution.js';
 import '../browser/sdtcm/droxSdtcm.contribution.js';
 import '../browser/gitGraph/droxGitGraph.contribution.js';
+import '../browser/plan/droxPlan.contribution.js';
 
 import { registerDroxCoreSingletons } from './droxCoreSingletons.js';
 

@@ -40,5 +40,6 @@ export interface IDroxRunSettingsService {
 		allowOutsideWorkspaceRead?: boolean;
 		allowOutsideWorkspaceWrite?: boolean;
 		system?: string;
+		debugPermission?: 'trustEdit' | 'imNotCrazy';
 	}): Record<string, unknown>;
 }

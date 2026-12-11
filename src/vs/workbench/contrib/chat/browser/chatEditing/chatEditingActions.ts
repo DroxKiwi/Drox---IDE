@@ -18,6 +18,7 @@ import { ITextModel } from '../../../../../editor/common/model.js';
 import { ILanguageFeaturesService } from '../../../../../editor/common/services/languageFeatures.js';
 import { ITextModelService } from '../../../../../editor/common/services/resolverService.js';
 import { localize, localize2 } from '../../../../../nls.js';
+import { promptDroxConfirm } from '../../../drox/browser/chat/droxReplayChoice.js';
 import { Action2, IAction2Options, MenuId, registerAction2 } from '../../../../../platform/actions/common/actions.js';
 import { CommandsRegistry } from '../../../../../platform/commands/common/commands.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
@@ -353,7 +354,6 @@ function filterToUserAttachedContext(attachedContext: readonly IChatRequestVaria
 
 async function restoreSnapshotWithConfirmationByRequestId(accessor: ServicesAccessor, sessionResource: URI, requestId: string): Promise<boolean> {
 	const configurationService = accessor.get(IConfigurationService);
-	const dialogService = accessor.get(IDialogService);
 	const chatWidgetService = accessor.get(IChatWidgetService);
 	const widget = chatWidgetService.getWidgetBySessionResource(sessionResource);
 	const chatService = accessor.get(IChatService);
@@ -396,16 +396,18 @@ async function restoreSnapshotWithConfirmationByRequestId(accessor: ServicesAcce
 	}
 
 	const confirmation = shouldPrompt
-		? await dialogService.confirm({
-			title: editsToUndo === 1
-				? localize('chat.removeLast.confirmation.title', "Do you want to undo your last edit?")
-				: localize('chat.remove.confirmation.title', "Do you want to undo {0} edits?", editsToUndo),
-			message: message,
-			primaryButton: localize('chat.remove.confirmation.primaryButton', "Yes"),
-			checkbox: { label: localize('chat.remove.confirmation.checkbox', "Don't ask again"), checked: false },
-			type: 'info'
-		})
-		: { confirmed: true };
+		? {
+			confirmed: await promptDroxConfirm({
+				title: editsToUndo === 1
+					? localize('chat.removeLast.confirmation.title', "Do you want to undo your last edit?")
+					: localize('chat.remove.confirmation.title', "Do you want to undo {0} edits?", editsToUndo),
+				detail: message,
+				allow: localize('chat.remove.confirmation.primaryButton', "Yes"),
+				deny: localize('chat.remove.confirmation.cancel', "Cancel"),
+			}),
+			checkboxChecked: false,
+		}
+		: { confirmed: true, checkboxChecked: false };
 
 	if (!confirmation.confirmed) {
 		widget?.viewModel?.model.setCheckpoint(undefined);

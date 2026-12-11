@@ -23,7 +23,7 @@ import { localize } from '../../../../../nls.js';
 
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 
-import { IDialogService } from '../../../../../platform/dialogs/common/dialogs.js';
+import { promptDroxConfirm } from '../../browser/chat/droxReplayChoice.js';
 
 import { IFileService } from '../../../../../platform/files/common/files.js';
 
@@ -51,7 +51,6 @@ export class DroxFileToolHost {
 
 		@ICommandService private readonly commandService: ICommandService,
 
-		@IDialogService private readonly dialogService: IDialogService,
 
 		@IFileService private readonly fileService: IFileService,
 
@@ -175,19 +174,12 @@ export class DroxFileToolHost {
 
 
 
-		const { confirmed } = await this.dialogService.confirm({
-
-			type: 'question',
-
-			message: opts.confirmMessage,
-
-			primaryButton: localize({ key: 'drox.applyFileWrite', comment: ['&& denotes a mnemonic'] }, '&&Apply'),
-
-			cancelButton: localize('drox.cancelFileWrite', 'Cancel'),
-
+		return promptDroxConfirm({
+			title: opts.confirmMessage,
+			detail: rel || basename(opts.absPath),
+			allow: localize('drox.applyFileWrite', 'Apply'),
+			deny: localize('drox.cancelFileWrite', 'Cancel'),
 		});
-
-		return confirmed;
 	}
 }
 

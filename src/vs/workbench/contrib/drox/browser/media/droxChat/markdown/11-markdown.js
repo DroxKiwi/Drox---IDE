@@ -215,12 +215,28 @@
 		return frag;
 	};
 
+	fn.droxPlanChatDisplay = function(text) {
+		const raw = String(text || '');
+		const hadFence = /```drox-plan\b/i.test(raw);
+		let display = raw
+			.replace(/```drox-plan\s*\n[\s\S]*?```/gi, '')
+			.replace(/```drox-plan[\s\S]*$/gi, '')
+			.trim();
+		const planAt = display.search(/^##\s+Objectif\b/im);
+		const looksLikePlan = planAt >= 0 && /##\s+(Approche|Tâches)\b/i.test(display);
+		if (hadFence || looksLikePlan) {
+			return planAt >= 0 ? display.slice(0, planAt).trim() : display;
+		}
+		return display;
+	};
+
 	fn.setAssistantMarkdown = function(el, raw) {
 		const text = String(raw ?? '');
 		el.dataset.raw = text;
+		const display = fn.droxPlanChatDisplay(text);
 		while (el.firstChild) {
 			el.removeChild(el.firstChild);
 		}
-		el.appendChild(fn.renderMarkdown(text));
+		el.appendChild(fn.renderMarkdown(display));
 	};
 })(globalThis.DroxChat);

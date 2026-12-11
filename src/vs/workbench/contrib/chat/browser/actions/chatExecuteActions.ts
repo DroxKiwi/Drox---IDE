@@ -33,6 +33,7 @@ import { ILanguageModelChatMetadata } from '../../common/languageModels.js';
 import { ILanguageModelToolsService } from '../../common/tools/languageModelToolsService.js';
 import { isInClaudeAgentsFolder } from '../../common/promptSyntax/config/promptFileLocations.js';
 import { IChatSessionsService, localChatSessionType } from '../../common/chatSessionsService.js';
+import { promptDroxConfirm } from '../../../drox/browser/chat/droxReplayChoice.js';
 import { IChatWidget, IChatWidgetService } from '../chat.js';
 import { getAgentSessionProvider, AgentSessionProviders, AgentSessionTarget } from '../agentSessions/agentSessions.js';
 import { getEditingSessionContext } from '../chatEditing/chatEditingActions.js';
@@ -66,7 +67,6 @@ abstract class SubmitAction extends Action2 {
 
 		if (widget?.viewModel?.editing) {
 			const configurationService = accessor.get(IConfigurationService);
-			const dialogService = accessor.get(IDialogService);
 			const chatService = accessor.get(IChatService);
 			const chatModel = chatService.getSession(widget.viewModel.sessionResource);
 			if (!chatModel) {
@@ -106,16 +106,18 @@ abstract class SubmitAction extends Action2 {
 				}
 
 				const confirmation = shouldPrompt
-					? await dialogService.confirm({
-						title: editsToUndo === 1
-							? localize('chat.removeLast.confirmation.title', "Do you want to undo your last edit?")
-							: localize('chat.remove.confirmation.title', "Do you want to undo {0} edits?", editsToUndo),
-						message: message,
-						primaryButton: localize('chat.remove.confirmation.primaryButton', "Yes"),
-						checkbox: { label: localize('chat.remove.confirmation.checkbox', "Don't ask again"), checked: false },
-						type: 'info'
-					})
-					: { confirmed: true };
+					? {
+						confirmed: await promptDroxConfirm({
+							title: editsToUndo === 1
+								? localize('chat.removeLast.confirmation.title', "Do you want to undo your last edit?")
+								: localize('chat.remove.confirmation.title', "Do you want to undo {0} edits?", editsToUndo),
+							detail: message,
+							allow: localize('chat.remove.confirmation.primaryButton', "Yes"),
+							deny: localize('chat.remove.confirmation.cancel', "Cancel"),
+						}),
+						checkboxChecked: false,
+					}
+					: { confirmed: true, checkboxChecked: false };
 
 				type EditUndoEvent = {
 					editRequestType: string;

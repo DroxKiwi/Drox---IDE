@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { VSBuffer } from '../../../../base/common/buffer.js';
+import { join } from '../../../../base/common/path.js';
 import { URI } from '../../../../base/common/uri.js';
 import { IFileService } from '../../../../platform/files/common/files.js';
 import { IDroxEngineService } from '../common/droxEngineService.js';
@@ -28,6 +29,8 @@ import {
 	droxSessionUiReplayPath,
 	parseDroxUiReplayLine,
 	shouldRecordDroxUiReplayMessage,
+	truncateDroxTranscriptBeforeUserTurn,
+	truncateDroxUiReplayBeforeUserTurn,
 } from '../common/droxUiReplayJournal.js';
 import { DroxHostToWebviewMessage } from '../browser/droxChatBridge.js';
 import { resetDroxWorkspaceOnDisk } from '../common/droxWorkspaceResetFs.js';
@@ -158,6 +161,34 @@ export class DroxSessionService implements IDroxSessionService {
 			totalEventCount: out.length,
 			oldestLoadedIndex,
 		};
+	}
+
+	async truncateHistoryBeforeReplay(id: string, workspaceFsPath: string, keepUserTurns: number): Promise<void> {
+		if (!id.startsWith('ses_')) {
+			return;
+		}
+		const replayUri = URI.file(droxSessionUiReplayPath(workspaceFsPath, id));
+		const transcriptUri = URI.file(join(droxWorkspaceSessionsDir(workspaceFsPath), `${id}.jsonl`));
+		await this._rewriteIfLonger(replayUri, keepUserTurns, truncateDroxUiReplayBeforeUserTurn);
+		await this._rewriteIfLonger(transcriptUri, keepUserTurns, truncateDroxTranscriptBeforeUserTurn);
+	}
+
+	private async _rewriteIfLonger(
+		uri: URI,
+		keepUserTurns: number,
+		truncate: (raw: string, keepUserTurns: number) => string,
+	): Promise<void> {
+		let raw: string;
+		try {
+			raw = (await this.fileService.readFile(uri)).value.toString();
+		} catch {
+			return;
+		}
+		const next = truncate(raw, keepUserTurns);
+		if (next === raw || (next === `${raw}\n`)) {
+			return;
+		}
+		await this.fileService.writeFile(uri, VSBuffer.fromString(next));
 	}
 
 	async appendUiReplayMessage(

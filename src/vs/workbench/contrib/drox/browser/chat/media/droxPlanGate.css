@@ -1,0 +1,64 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.drox-plan-gate {
+	box-sizing: border-box;
+	max-width: 420px;
+	margin-top: 10px;
+	padding: 10px 12px;
+	border: 1px solid var(--vscode-panel-border);
+	border-radius: 8px;
+	background: var(--vscode-editor-background);
+}
+
+.drox-plan-gate-title {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+}
+
+.drox-plan-gate-hint {
+	margin: 6px 0 0;
+	font-size: 13px;
+	line-height: 1.4;
+	color: var(--vscode-foreground);
+}
+
+.drox-plan-gate-actions {
+	display: flex;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+.drox-plan-gate-build,
+.drox-plan-gate-abandon {
+	border-radius: 4px;
+	padding: 4px 12px;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.drox-plan-gate-build {
+	border: 1px solid transparent;
+	background: var(--vscode-button-background);
+	color: var(--vscode-button-foreground);
+}
+
+.drox-plan-gate-build:hover {
+	background: var(--vscode-button-hoverBackground);
+}
+
+.drox-plan-gate-abandon {
+	border: 1px solid var(--vscode-button-secondaryBorder, transparent);
+	background: var(--vscode-button-secondaryBackground);
+	color: var(--vscode-button-secondaryForeground);
+}
+
+.drox-plan-gate-abandon:hover {
+	background: var(--vscode-button-secondaryHoverBackground);
+}

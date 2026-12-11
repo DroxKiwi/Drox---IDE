@@ -15,8 +15,11 @@ import {
 	persistDroxArchitectModelUser,
 	isDroxNativeChatStackEnabled,
 	readDroxArchitectModelUser,
+	setDroxPermissionModeConfiguration,
 } from '../../common/droxAgentsConfiguration.js';
 import { DROX_CHAT_SESSION_TYPE, shouldMountDroxComposerChrome } from '../../common/droxAgentsSession.js';
+import { nextDroxPermissionMode } from '../../common/droxChatModes.js';
+import { DroxSetting } from '../../common/droxConfiguration.js';
 import { isDroxEmbeddingModelId, parseDroxAgentsModelIdentifier, toDroxAgentsModelIdentifier } from '../../common/droxAgentsModels.js';
 import { DroxAgentsComposerToolbar } from './droxAgentsComposerToolbar.js';
 import { createDroxAgentsChatStatusBarHost, DroxAgentsChatStatusBarHost } from './droxAgentsChatStatusBar.js';
@@ -97,6 +100,22 @@ export class DroxAgentsChatInputToolbarHost extends Disposable {
 			const toolbar = this._hostDisposables.add(this.instantiationService.createInstance(DroxAgentsComposerToolbar));
 			this._toolbar = toolbar;
 			this._host.appendChild(toolbar.domNode);
+			const root = this._host.closest('.interactive-session') ?? this._host.parentElement ?? this._host;
+			const onKey = (e: KeyboardEvent) => {
+				if (!e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.key !== 'Tab') {
+					return;
+				}
+				const target = e.target instanceof HTMLElement ? e.target : undefined;
+				if (!target?.closest('.interactive-input-part, .chat-input-container, .monaco-editor')) {
+					return;
+				}
+				e.preventDefault();
+				e.stopPropagation();
+				const current = this.configurationService.getValue<string>(DroxSetting.PermissionMode);
+				const workspaceResource = undefined;
+				void setDroxPermissionModeConfiguration(this.configurationService, nextDroxPermissionMode(current), workspaceResource);
+			};
+			this._hostDisposables.add(dom.addDisposableListener(root, 'keydown', onKey, true));
 		} catch (err) {
 			this._host.style.display = 'none';
 			throw err;

@@ -518,7 +518,7 @@ export const droxConfigurationNode: IConfigurationNode = {
 
 			type: 'string',
 
-			enum: ['analyze', 'trustEdit', 'imNotCrazy'],
+			enum: ['analyze', 'trustEdit', 'imNotCrazy', 'debug'],
 
 			default: 'imNotCrazy',
 
@@ -528,7 +528,7 @@ export const droxConfigurationNode: IConfigurationNode = {
 
 				'drox.permissionMode',
 
-				'Default Drox chat request mode: **Planifier** (plan mode, no writes until approved), **Trust edit** (auto-allow edits), or **I\'m not crazy** (confirm each mutating tool). Synced with the vignettes above the composer.',
+				'Default Drox chat request mode: **Planifier** (plan mode, editable plan, no writes until Build), **Trust edit** (auto-allow edits), **I\'m not crazy** (confirm each mutating tool), or **Debug** (writes allowed, logs in .drox/debug-session.log). Synced with the vignettes above the composer.',
 
 			),
 

@@ -131,6 +131,14 @@
 		if (e.isComposing) {
 			return;
 		}
+		if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
+			e.preventDefault();
+			const order = D.const.MODE_CYCLE;
+			const current = fn.getPermissionMode();
+			const index = order.indexOf(current);
+			fn.setPermissionMode(order[(index + 1) % order.length], true);
+			return;
+		}
 
 		if (
 			(e.ctrlKey || e.metaKey) &&

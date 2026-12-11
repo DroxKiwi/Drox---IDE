@@ -116,6 +116,7 @@ async function createAgentTerminal(
 	terminalService: ITerminalService,
 	cwd: string | undefined,
 	name: string,
+	location: TerminalLocation,
 ): Promise<ITerminalInstance> {
 	sharedAgentTerminalService = terminalService;
 	const safeCwd = sanitizeDroxAgentTerminalCwd(cwd);
@@ -127,12 +128,8 @@ async function createAgentTerminal(
 			forceShellIntegration: true,
 		},
 		cwd: safeCwd ? URI.file(safeCwd) : undefined,
-		location: TerminalLocation.Panel,
+		location,
 	});
-}
-
-function shellIsBusy(instance: ITerminalInstance): boolean {
-	return instance.hasChildProcesses;
 }
 
 export { persistReuseKey } from '../../../common/droxBash.js';
@@ -153,6 +150,7 @@ export async function acquireDroxShell(
 	cwd: string | undefined,
 	lifetime: DroxShellLifetime,
 	terminalId?: string,
+	location: TerminalLocation = TerminalLocation.Panel,
 ): Promise<ITerminalInstance> {
 	if (lifetime === 'persist') {
 		const reuse = persistReuseKey(terminalId);
@@ -161,24 +159,50 @@ export async function acquireDroxShell(
 			if (existing && !existing.isDisposed) {
 				return existing;
 			}
-			const created = await createAgentTerminal(terminalService, cwd, `${DROX_PERSIST_TERMINAL_NAME} ${reuse}`);
+			const created = await createAgentTerminal(terminalService, cwd, `${DROX_PERSIST_TERMINAL_NAME} ${reuse}`, location);
 			persistTerminals.set(reuse, created);
 			return created;
 		}
-		const created = await createAgentTerminal(terminalService, cwd, DROX_PERSIST_TERMINAL_NAME);
+		const created = await createAgentTerminal(terminalService, cwd, DROX_PERSIST_TERMINAL_NAME, location);
 		persistTerminals.set(`__anon_${created.instanceId}`, created);
 		return created;
 	}
-	if (sharedAgentTerminal && !sharedAgentTerminal.isDisposed && !shellIsBusy(sharedAgentTerminal)) {
-		return sharedAgentTerminal;
+	// Une seule session visible à la fois : l'ancienne est fermée, la suivante s'ouvre.
+	if (sharedAgentTerminal && !sharedAgentTerminal.isDisposed) {
+		const previous = sharedAgentTerminal;
+		sharedAgentTerminal = undefined;
+		try {
+			await terminalService.safeDisposeTerminal(previous);
+		} catch {
+			/* already gone */
+		}
 	}
-	if (sharedAgentTerminal && !sharedAgentTerminal.isDisposed && shellIsBusy(sharedAgentTerminal)) {
-		const extra = await createAgentTerminal(terminalService, cwd, DROX_AGENT_TERMINAL_NAME);
-		extraRunTerminals.push(extra);
-		return extra;
-	}
-	sharedAgentTerminal = await createAgentTerminal(terminalService, cwd, DROX_AGENT_TERMINAL_NAME);
+	sharedAgentTerminal = await createAgentTerminal(terminalService, cwd, DROX_AGENT_TERMINAL_NAME, location);
 	return sharedAgentTerminal;
+}
+
+/** Ferme le terminal d'une commande terminée. Un `persist` reste ouvert. */
+export async function releaseDroxRunShell(instance: ITerminalInstance): Promise<void> {
+	if (sharedAgentTerminal === instance) {
+		sharedAgentTerminal = undefined;
+	}
+	const extraIndex = extraRunTerminals.indexOf(instance);
+	if (extraIndex >= 0) {
+		extraRunTerminals.splice(extraIndex, 1);
+	}
+	if (instance.isDisposed) {
+		return;
+	}
+	const service = sharedAgentTerminalService;
+	try {
+		if (service) {
+			await service.safeDisposeTerminal(instance);
+		} else {
+			instance.dispose();
+		}
+	} catch {
+		/* already gone */
+	}
 }
 
 /** Ferme les shells du run. Les shells `persist` restent. */

@@ -13,6 +13,7 @@ import { clampDroxNumCtx } from './droxNumCtx.js';
 import { IDroxAgentRunImage } from './droxAttachments.js';
 import { getDisabledToolNames } from './droxToolCatalog.js';
 import { DroxPermissionMode, normalizeDroxPermissionMode } from './droxPermissionAsk.js';
+import { droxModeSystemAnnex } from './droxChatModes.js';
 import { droxWorkspaceSessionsDir } from './droxWorkspacePaths.js';
 import {
 	readDroxChatConfigurationValue,
@@ -242,6 +243,7 @@ export function buildAgentRunParams(opts: {
 	readonly subagents?: IDroxSubagentsRunSettings;
 	/** Workspace memory kill-switch (`drox.memory.enabled`). */
 	readonly memoryEnabled?: boolean;
+	readonly debugPermission?: 'trustEdit' | 'imNotCrazy';
 }): Record<string, unknown> {
 	const wireMode = normalizeDroxPermissionMode(opts.mode);
 	const params: Record<string, unknown> = {
@@ -255,8 +257,15 @@ export function buildAgentRunParams(opts: {
 		nativeThinking: opts.settings.nativeThinking,
 		mcpToolsEnabled: opts.mcpToolsEnabled,
 	};
-	if (opts.system?.trim()) {
-		params.system = opts.system.trim();
+	const systemParts = [opts.system?.trim(), droxModeSystemAnnex(wireMode)].filter((part): part is string => !!part);
+	if (systemParts.length > 0) {
+		params.system = systemParts.join('\n\n');
+	}
+	if (wireMode === 'debug') {
+		params.debugSession = true;
+		if (opts.debugPermission === 'trustEdit' || opts.debugPermission === 'imNotCrazy') {
+			params.mode = opts.debugPermission;
+		}
 	}
 	if (opts.settings.server) {
 		params.server = opts.settings.server;

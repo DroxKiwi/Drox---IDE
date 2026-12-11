@@ -8,8 +8,8 @@
 import { Emitter, Event } from '../../../../base/common/event.js';
 import { Disposable } from '../../../../base/common/lifecycle.js';
 import { localize } from '../../../../nls.js';
-import { IDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
+import { promptDroxConfirm } from '../browser/chat/droxReplayChoice.js';
 import { IChatProgress, IChatQuestionAnswers } from '../../chat/common/chatService/chatService.js';
 import { droxUserAskToQuestionCarousel, questionCarouselAnswersToDroxUserAsk } from '../common/droxAgentsAskBridge.js';
 import {
@@ -27,6 +27,7 @@ import {
 } from '../common/droxUserAsk.js';
 import { IDroxUserAskService } from '../common/droxUserAskService.js';
 import { IDroxEngineService } from '../common/droxEngineService.js';
+import { normalizeDroxPermissionMode } from '../common/droxPermissionAsk.js';
 import { RpcRequestResult } from '../common/droxRpc.js';
 
 interface IPendingUserAsk {
@@ -58,7 +59,6 @@ export class DroxUserAskService extends Disposable implements IDroxUserAskServic
 
 	constructor(
 		@IDroxEngineService droxEngineService: IDroxEngineService,
-		@IDialogService private readonly dialogService: IDialogService,
 		@ILogService private readonly logService: ILogService,
 	) {
 		super();
@@ -198,13 +198,12 @@ export class DroxUserAskService extends Disposable implements IDroxUserAskServic
 				this._permissionStop = () => resolve(true);
 			});
 			const confirmed = await Promise.race([
-				this.dialogService.confirm({
-					type: 'question',
-					message,
+				promptDroxConfirm({
+					title: message,
 					detail: detailText,
-					primaryButton: localize('drox.permissionAllow', 'Allow'),
-					cancelButton: localize('drox.permissionDeny', 'Deny'),
-				}).then(r => r.confirmed),
+					allow: localize('drox.permissionAllow', 'Allow'),
+					deny: localize('drox.permissionDeny', 'Deny'),
+				}),
 				stopped.then(() => false),
 			]);
 			const answers: IDroxUserAskAnswer[] = [{
@@ -222,6 +221,18 @@ export class DroxUserAskService extends Disposable implements IDroxUserAskServic
 
 	/** Carte multi-questions (`ask_user_question`) — webview ou carousel Agents. */
 	private async handleBlockingAsk(parsed: IDroxUserAskPayload): Promise<RpcRequestResult> {
+		if (normalizeDroxPermissionMode(this._activePermissionMode) === 'analyze') {
+			return {
+				result: {
+					answers: parsed.questions.map(q => ({
+						id: q.id,
+						optionIds: [],
+						freeText: 'Stop. Put the plan in one drox-plan block. Do not ask again in the chat.',
+						skipped: false,
+					})),
+				},
+			};
+		}
 		if (this._agentsProgress) {
 			this._agentsProgress([droxUserAskToQuestionCarousel(parsed)]);
 		} else if (this._post) {

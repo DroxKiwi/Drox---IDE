@@ -69,6 +69,10 @@ import { IDroxSessionBackgroundService } from '../../../../../sessions/contrib/d
 import { DROX_SESSION_HISTORY_LOAD_TIMEOUT_MS, DROX_SESSION_HISTORY_TRANSCRIPT_TIMEOUT_MS } from '../droxLoadingConstants.js';
 import { droxWorkspaceSessionsDir } from '../../common/droxWorkspacePaths.js';
 import { IEditorService } from '../../../../services/editor/common/editorService.js';
+import { extractDroxPlanBlock } from '../../common/droxChatModes.js';
+import { normalizeDroxPermissionMode } from '../../common/droxPermissionAsk.js';
+import { cancelDroxDebugPermissionChoice, waitForDroxDebugPermissionChoice } from '../droxDebugPermissionChoice.js';
+import { closeDroxPlanAfterRun, openDroxPlanDraft } from '../droxPlanDraft.js';
 import { IPathService } from '../../../../services/path/common/pathService.js';
 import { resolveDroxCodebaseForcePathPrefixesFromEditor } from '../codebase/droxCodebaseForceEditorPath.js';
 import { resolveDroxRulesContextPathsFromEditor } from '../rules/droxRulesContextFromEditor.js';
@@ -86,6 +90,7 @@ interface IDroxAgentsLastRunContext {
 	readonly mode: string;
 	readonly workspacePath: string;
 	readonly engineSessionId: string;
+	readonly debugPermission?: 'trustEdit' | 'imNotCrazy';
 }
 
 class DroxAgentsChatSession implements IChatSession {
@@ -140,6 +145,18 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 	) {
 		super();
 		this._registerAgent();
+	}
+
+	private async _openPlanDraftIfNeeded(mode: string, text: string): Promise<boolean> {
+		if (normalizeDroxPermissionMode(mode) !== 'analyze') {
+			return false;
+		}
+		const plan = extractDroxPlanBlock(text);
+		if (!plan) {
+			return false;
+		}
+		await openDroxPlanDraft(this.editorService, plan);
+		return true;
 	}
 
 	async provideChatSessionContent(sessionResource: URI, _token: CancellationToken): Promise<IChatSession> {
@@ -320,7 +337,22 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 		const lastRun = this._lastRunBySession.get(sessionKey);
 
 		const mode = this.runSettingsService.getPermissionMode();
-		this.userAskService.setActivePermissionMode(mode);
+		let debugPermission: 'trustEdit' | 'imNotCrazy' | undefined;
+		if (mode === 'debug' && isRetry && lastRun?.debugPermission) {
+			debugPermission = lastRun.debugPermission;
+		} else if (mode === 'debug') {
+			progress([{ kind: 'droxDebugPermission' }]);
+			debugPermission = await waitForDroxDebugPermissionChoice();
+			if (!debugPermission || token.isCancellationRequested) {
+				cancelDroxDebugPermissionChoice();
+				return {
+					errorDetails: {
+						message: localize('droxAgents.debugPermissionCancelled', 'Debug run cancelled before a permission choice.'),
+					},
+				};
+			}
+		}
+		this.userAskService.setActivePermissionMode(debugPermission ?? mode);
 		this.userAskService.attachAgentsProgress(progress);
 
 		let runPrompt: string;
@@ -366,6 +398,12 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 
 		const uiReplayRecorder = new DroxNativeUiReplayRecorder(this.sessionService, engineSessionId, workspacePath);
 		if (!isRetry) {
+			const keptTurns = Math.max(0, (this.chatService.getSession(request.sessionResource)?.getRequests().length ?? 1) - 1);
+			try {
+				await this.sessionService.truncateHistoryBeforeReplay(engineSessionId, workspacePath, keptTurns);
+			} catch (e) {
+				this.logService.warn('[Drox Agents] truncateHistoryBeforeReplay failed', e);
+			}
 			const imagePayloads = extractImageAttachmentPayloads(request.variables);
 			const wireImages = imagePayloads.length > 0
 				? imagePayloads.map(img => ({
@@ -392,6 +430,7 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 		}
 
 		const sink = createDroxAgentsChatSink(progress, {
+			quietPlanAnswer: normalizeDroxPermissionMode(mode) === 'analyze',
 			workspaceRoot: workspacePath,
 			fileService: this.fileService,
 			runRevertService: this.runRevertService,
@@ -456,6 +495,7 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 			mode,
 			workspacePath,
 			engineSessionId,
+			debugPermission,
 		});
 
 		let activeRunId: string | undefined;
@@ -463,7 +503,7 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 		notificationStore.add(this.chatService.onDidReceiveQuestionCarouselAnswer(e => {
 			this.userAskService.handleQuestionCarouselAnswer(e.resolveId, e.answers);
 		}));
-		notificationStore.add(this.droxEngineService.onNotification(e => {
+		notificationStore.add(this.droxEngineService.onNotification(async e => {
 			if (!shouldHandleDroxAgentsEngineNotification(activeRunId, e.method, e.params)) {
 				return;
 			}
@@ -471,11 +511,17 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 				sink.handleAgentEvent(e.params);
 				this.agentsUiStatsService.handleAgentEvent(e.params);
 			} else if (e.method === 'agent/done') {
+				closeDroxPlanAfterRun();
 				sink.handleAgentDone(e.params);
 				this.agentsUiStatsService.freezeCycleTimer();
+				const status = (e.params as { status?: string } | undefined)?.status;
+				if (status !== 'error' && status !== 'cancelled') {
+					await this._openPlanDraftIfNeeded(mode, sink.assistantText);
+				}
 			}
 		}));
 		notificationStore.add(token.onCancellationRequested(() => {
+			cancelDroxDebugPermissionChoice();
 			this.userAskService.resolvePendingAsSkipped();
 			if (activeRunId) {
 				void cancelDroxAgentRun(
@@ -485,6 +531,7 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 				);
 			}
 			// Ne pas attendre agent/done (race dispose) — fermer les cartes tool orphelines tout de suite.
+			closeDroxPlanAfterRun();
 			sink.handleAgentDone({ status: 'cancelled', runId: activeRunId });
 			this.agentsUiStatsService.freezeCycleTimer();
 		}));
@@ -494,6 +541,7 @@ export class DroxAgentsSessionHandler extends Disposable implements IChatSession
 				prompt: runPrompt,
 				workspace: workspacePath,
 				mode,
+				debugPermission,
 				sessionId: engineSessionId,
 				images: runImages,
 				skipUserTurn: skipUserTurn || undefined,

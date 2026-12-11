@@ -77,6 +77,8 @@ const responsePartSchema = Adapt.v<IChatProgressResponseContent, SerializedChatR
 				case 'notebookEditGroup':
 				case 'progressMessage':
 				case 'droxWarmup':
+				case 'droxPlanGate':
+				case 'droxDebugPermission':
 				case 'pullRequest':
 				case 'questionCarousel':
 				case 'planReview':

@@ -23,8 +23,9 @@ use crate::media::{bytes_look_binary, media_type_for_path};
 use crate::tool_progress::ShellProgressUpdate;
 use crate::tool::Tool;
 
-/// Cursor-like default when the model omits `timeout_ms`.
-const DEFAULT_TIMEOUT_MS: u64 = 60_000;
+/// When the model omits `timeout_min` and `timeout_ms`.
+const DEFAULT_TIMEOUT_MS: u64 = 30_000;
+const MAX_TIMEOUT_MIN: u64 = 60;
 const MAX_STREAM_BYTES: usize = 12 * 1024;
 const PROGRESS_INTERVAL_MS: u64 = 150;
 const TAIL_LINES: usize = 5;
@@ -109,6 +110,10 @@ pub struct BashInput {
     pub command: String,
     #[serde(default)]
     pub description: Option<String>,
+    /// Limit in minutes. Omit for a 30 second default. Maximum 60.
+    #[serde(default)]
+    pub timeout_min: Option<u64>,
+    /// Legacy millisecond limit. Ignored when `timeout_min` is set.
     #[serde(default)]
     pub timeout_ms: Option<u64>,
     /// Même contrat que l'IDE : `run` (défaut) ou `persist`. Le fallback moteur ignore la valeur.
@@ -150,10 +155,7 @@ impl Tool for BashTool {
             return Err(ToolError::plan_violation("bash"));
         }
 
-        let timeout_ms = args
-            .timeout_ms
-            .filter(|ms| *ms > 0)
-            .unwrap_or(DEFAULT_TIMEOUT_MS);
+        let timeout_ms = resolve_timeout_ms(args.timeout_min, args.timeout_ms);
 
         if take_bash_user_stop() {
             return Ok(bash_user_stopped_output(&command));
@@ -235,17 +237,13 @@ impl Tool for BashTool {
             Err(_elapsed) => {
                 let _ = child.kill().await;
                 report_shell_progress(ctx, &bufs.combined_display(), started);
-                Ok(json!({
-                    "command": command,
-                    "exit_code": null,
-                    "stdout": "",
-                    "stderr": "",
-                    "stdout_truncated": false,
-                    "stderr_truncated": false,
-                    "timed_out": true,
-                    "duration_ms": duration_ms,
-                    "description": args.description,
-                }))
+                let mut value = stream_result(&command, &cwd, &bufs);
+                value["exit_code"] = Value::Null;
+                value["timed_out"] = json!(true);
+                value["duration_ms"] = json!(duration_ms);
+                value["description"] = json!(args.description);
+                value["error"] = json!(timeout_message(timeout_ms));
+                Ok(value)
             }
         }
     }
@@ -492,6 +490,31 @@ fn binary_note(bytes: usize, hit: Option<&MediaHit>) -> String {
         ));
     }
     note
+}
+
+fn resolve_timeout_ms(timeout_min: Option<u64>, timeout_ms: Option<u64>) -> u64 {
+    let cap = MAX_TIMEOUT_MIN.saturating_mul(60_000);
+    if let Some(minutes) = timeout_min.filter(|m| *m > 0) {
+        return minutes.min(MAX_TIMEOUT_MIN).saturating_mul(60_000);
+    }
+    timeout_ms
+        .filter(|ms| *ms > 0)
+        .unwrap_or(DEFAULT_TIMEOUT_MS)
+        .min(cap)
+}
+
+fn timeout_message(limit_ms: u64) -> String {
+    let seconds = (limit_ms / 1000).max(1);
+    let label = if seconds >= 60 {
+        format!("{} minute(s)", (seconds + 59) / 60)
+    } else {
+        format!("{seconds} seconds")
+    };
+    format!(
+        "Shell stopped: the time limit ({label}) was reached before the command finished. \
+The process was killed. Captured output is included. \
+If this command needs longer, call bash again with a higher timeout_min (minutes, max {MAX_TIMEOUT_MIN})."
+    )
 }
 
 fn stream_result(command: &str, cwd: &Utf8Path, bufs: &StreamBuffers) -> Value {

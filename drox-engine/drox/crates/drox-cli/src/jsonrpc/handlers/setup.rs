@@ -682,7 +682,7 @@ pub(super) fn permission_mode_from_rpc(s: &str) -> PermissionMode {
     match s.trim().to_ascii_lowercase().as_str() {
         "analyze" => PermissionMode::Plan,
         "trustedit" => PermissionMode::AcceptEdits,
-        "imnotcrazy" => PermissionMode::Default,
+        "imnotcrazy" | "debug" => PermissionMode::Default,
         other => PermissionMode::from_str_lossy(other),
     }
 }
@@ -733,6 +733,9 @@ fn build_permission_policy(
         || layered.effective_mode().unwrap_or(PermissionMode::Default),
         permission_mode_from_rpc,
     );
+    if params.debug_session.unwrap_or(false) {
+        tracing::debug!("run debug_session: permissions Default, logs fichier côté modèle");
+    }
 
     for unreachable in detect_unreachable_rules(&rules, &DetectUnreachableOptions::default()) {
         tracing::warn!(

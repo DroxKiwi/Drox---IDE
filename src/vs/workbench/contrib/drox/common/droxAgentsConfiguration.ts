@@ -6,6 +6,8 @@
 // allow-any-unicode-comment-file
 
 import { URI } from '../../../../base/common/uri.js';
+import { noteDroxPermissionMode } from './droxChatModes.js';
+import { normalizeDroxPermissionMode } from './droxPermissionAsk.js';
 import { ContextKeyExpr, RawContextKey } from '../../../../platform/contextkey/common/contextkey.js';
 import { ConfigurationTarget, IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { IProductService } from '../../../../platform/product/common/productService.js';
@@ -51,6 +53,16 @@ export async function setDroxPermissionModeConfiguration(
 	mode: string,
 	workspaceResource?: URI,
 ): Promise<void> {
+	const next = normalizeDroxPermissionMode(mode);
+	const stored = readDroxChatConfigurationValue<string>(configurationService, DroxSetting.PermissionMode, workspaceResource);
+	const previous = normalizeDroxPermissionMode(stored);
+	if (next === 'analyze') {
+		if (previous !== 'analyze' && previous !== 'imNotCrazy') {
+			noteDroxPermissionMode(previous);
+		}
+	} else {
+		noteDroxPermissionMode(next);
+	}
 	await applyDroxConfigurationUpdate(configurationService, DroxSetting.PermissionMode, mode, workspaceResource);
 }
 

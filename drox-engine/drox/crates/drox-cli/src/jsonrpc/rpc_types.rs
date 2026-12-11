@@ -119,9 +119,12 @@ pub struct AgentRunParams {
     pub system: Option<String>,
     #[serde(default)]
     pub apply_edits: Option<bool>,
-    /// `default | plan | acceptEdits | bypassPermissions`.
+    /// `default | plan | acceptEdits | bypassPermissions | debug`.
     #[serde(default)]
     pub mode: Option<String>,
+    /// Mode UI Debug : permissions Default. Le modèle journalise dans `.drox/debug-session.log`.
+    #[serde(default)]
+    pub debug_session: Option<bool>,
     #[serde(default)]
     pub allow: Vec<String>,
     #[serde(default)]

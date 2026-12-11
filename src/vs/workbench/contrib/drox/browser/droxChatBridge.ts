@@ -24,6 +24,12 @@ export type DroxWebviewToHostMessage =
 
 	| { readonly type: 'setPermissionMode'; readonly permissionMode: string }
 
+	| { readonly type: 'openDroxPlan'; readonly markdown: string }
+
+	| { readonly type: 'buildPlan' }
+
+	| { readonly type: 'dismissPlanBuild' }
+
 	| { readonly type: 'setModel'; readonly model: string }
 
 	| { readonly type: 'setArchitectModel'; readonly model: string }
@@ -130,6 +136,7 @@ export type DroxHostToWebviewMessage =
 	}
 
 	| { readonly kind: 'userPromptSticky'; readonly text: string; readonly meta?: string; readonly fullText: string }
+	| { readonly kind: 'planGateSettled'; readonly settled: 'build' | 'abandon' }
 
 	| { readonly kind: 'runObjective'; readonly text: string }
 
@@ -358,6 +365,14 @@ export function isDroxWebviewToHostMessage(msg: unknown): msg is DroxWebviewToHo
 
 	if (t === 'setPermissionMode') {
 		return typeof (msg as { permissionMode?: unknown }).permissionMode === 'string';
+	}
+
+	if (t === 'openDroxPlan') {
+		return typeof (msg as { markdown?: unknown }).markdown === 'string';
+	}
+
+	if (t === 'buildPlan' || t === 'dismissPlanBuild') {
+		return true;
 	}
 
 	if (t === 'setModel' || t === 'setArchitectModel') {

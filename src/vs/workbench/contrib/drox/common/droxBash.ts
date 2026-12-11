@@ -5,8 +5,11 @@
 
 export const DROX_BASH_OUTPUT_CHANNEL_ID = 'droxBash';
 
-/** Cursor-like default: cut stuck shell and return `timed_out` to the model. */
-export const DROX_BASH_DEFAULT_TIMEOUT_MS = 60_000;
+/** Cut a stuck or phantom shell. The model raises this with `timeout_min`. */
+export const DROX_BASH_DEFAULT_TIMEOUT_MS = 30_000;
+
+/** Ceiling so a bad `timeout_min` cannot park the chat for hours. */
+export const DROX_BASH_MAX_TIMEOUT_MIN = 60;
 
 /** Tool result when the user stops a running command. The model reads this. The card does not show it. */
 export const DROX_BASH_USER_STOPPED = 'The user stopped this command. Resume the current task without running this command again.';
@@ -14,12 +17,40 @@ export const DROX_BASH_USER_STOPPED = 'The user stopped this command. Resume the
 /** setTimeout ceiling (~24.8d) — platform limit, not a product policy cap. */
 const DROX_BASH_TIMEOUT_TIMER_CEILING_MS = 2 ** 31 - 1;
 
-/** Resolve bash wall-clock timeout: omit → default 60s; no product max (model may set higher). */
+/**
+ * Wall-clock limit. `timeout_min` (minutes) wins. Legacy `timeout_ms` still works.
+ * Omitted → 30s. Capped at {@link DROX_BASH_MAX_TIMEOUT_MIN}.
+ */
+export function resolveDroxBashTimeoutMs(timeoutMin: number | undefined, timeoutMs: number | undefined): number {
+	if (typeof timeoutMin === 'number' && Number.isFinite(timeoutMin) && timeoutMin > 0) {
+		const minutes = Math.min(timeoutMin, DROX_BASH_MAX_TIMEOUT_MIN);
+		return clampDroxBashTimeoutMs(minutes * 60_000);
+	}
+	return clampDroxBashTimeoutMs(timeoutMs);
+}
+
+/** Shown to the model when the limit cuts the command. */
+export function droxBashTimeoutMessage(limitMs: number): string {
+	const seconds = Math.max(1, Math.round(limitMs / 1000));
+	const label = seconds >= 60 ? `${Math.round(seconds / 60)} minute(s)` : `${seconds} seconds`;
+	return (
+		`Shell stopped: the time limit (${label}) was reached before the command finished. ` +
+		'The process was interrupted. Captured output is included. ' +
+		'If this command needs longer, call bash again with a higher timeout_min (minutes, max 60).'
+	);
+}
+
+/** Command detection never finished, but the shell is back at the prompt. */
+export const DROX_BASH_PROMPT_RETURNED =
+	'The shell is back at the prompt and is not still running this command. Command detection did not report a finish. Output above is what was captured. Do not wait on this shell; use this output or start a new command.';
+
+/** Resolve bash wall-clock timeout: omit → default 30s, capped at 60 minutes. */
 export function clampDroxBashTimeoutMs(timeoutMs: number | undefined): number {
 	const raw = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0
 		? timeoutMs
 		: DROX_BASH_DEFAULT_TIMEOUT_MS;
-	return Math.min(Math.max(1, Math.trunc(raw)), DROX_BASH_TIMEOUT_TIMER_CEILING_MS);
+	const capMs = DROX_BASH_MAX_TIMEOUT_MIN * 60_000;
+	return Math.min(Math.max(1, Math.trunc(raw)), Math.min(capMs, DROX_BASH_TIMEOUT_TIMER_CEILING_MS));
 }
 
 export interface IDroxBashExecArgs {

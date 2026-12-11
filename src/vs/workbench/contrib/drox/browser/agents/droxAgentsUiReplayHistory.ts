@@ -7,7 +7,7 @@
 
 import { MarkdownString } from '../../../../../base/common/htmlContent.js';
 import { localize } from '../../../../../nls.js';
-import { IChatProgress } from '../../../chat/common/chatService/chatService.js';
+import { IChatDroxPlanGatePart, IChatProgress } from '../../../chat/common/chatService/chatService.js';
 import { IChatRequestVariableData } from '../../../chat/common/model/chatModel.js';
 import { IChatSessionHistoryItem } from '../../../chat/common/chatSessionsService.js';
 import { DroxHostToWebviewMessage } from '../droxChatBridge.js';
@@ -39,6 +39,7 @@ import {
 	shouldPreferDroxAgentsStreamOverCanonicalReply,
 } from './droxAgentsChatSink.js';
 import { isDroxThinkingRoute } from '../../common/droxPhaseRoute.js';
+import { droxPlanChatIntro } from '../../common/droxChatModes.js';
 
 const SKIP_TOOL_UI = new Set(['scope_defer', 'delegate_executor']);
 
@@ -73,6 +74,10 @@ class DroxAgentsUiReplayCollector {
 
 	constructor(parts: IChatProgress[]) {
 		this._parts = parts;
+	}
+
+	get answerText(): string {
+		return this._answerText;
 	}
 
 	reset(): void {
@@ -358,6 +363,34 @@ class DroxAgentsUiReplayCollector {
 	}
 }
 
+function looksLikeDroxPlanDump(text: string): boolean {
+	return /```drox-plan\b/i.test(text)
+		|| (/^##\s+Objectif\b/im.test(text) && /##\s+(Approche|Tâches)\b/i.test(text));
+}
+
+/** Historique rouvert : même affichage que le run, phrase d'intro et encart, pas le markdown du plan. */
+function collapseReplayedPlanAnswer(
+	parts: IChatProgress[],
+	answer: string,
+	gate: { current?: IChatDroxPlanGatePart },
+	settled?: 'build' | 'abandon',
+): boolean {
+	if (!looksLikeDroxPlanDump(answer)) {
+		return false;
+	}
+	const kept = parts.filter(part => part.kind !== 'markdownContent');
+	parts.length = 0;
+	parts.push(...kept);
+	const intro = droxPlanChatIntro(answer);
+	if (intro) {
+		parts.push({ kind: 'markdownContent', content: new MarkdownString(intro) });
+	}
+	const card: IChatDroxPlanGatePart = { kind: 'droxPlanGate', settled };
+	parts.push(card);
+	gate.current = card;
+	return true;
+}
+
 /**
  * Rebuilds VS Code Agents chat history from a Drox UI replay journal.
  */
@@ -368,9 +401,14 @@ export function buildDroxAgentsHistoryFromUiReplay(
 	const history: IChatSessionHistoryItem[] = [];
 	const responseParts: IChatProgress[] = [];
 	const collector = new DroxAgentsUiReplayCollector(responseParts);
+	const planGate: { current?: IChatDroxPlanGatePart } = {};
+	let pendingPlanSettled: 'build' | 'abandon' | undefined;
 	let pendingUserPrompt: string | undefined;
 
 	const flushResponse = (): void => {
+		if (collapseReplayedPlanAnswer(responseParts, collector.answerText, planGate, pendingPlanSettled)) {
+			pendingPlanSettled = undefined;
+		}
 		if (responseParts.length > 0) {
 			history.push({ type: 'response', parts: [...responseParts], participant });
 			responseParts.length = 0;
@@ -396,6 +434,17 @@ export function buildDroxAgentsHistoryFromUiReplay(
 			flushResponse();
 			collector.reset();
 			pendingUserPrompt = undefined;
+			continue;
+		}
+		if (message.kind === 'planGateSettled') {
+			const settled = message.settled === 'build' || message.settled === 'abandon' ? message.settled : undefined;
+			if (settled) {
+				if (planGate.current && planGate.current.settled === undefined) {
+					planGate.current.settled = settled;
+				} else if (!planGate.current) {
+					pendingPlanSettled = settled;
+				}
+			}
 			continue;
 		}
 		if (message.kind === 'userPromptSticky') {
@@ -429,6 +478,7 @@ export function buildDroxAgentsHistoryFromTranscript(
 	let responseParts: IChatProgress[] = [];
 
 	const flushResponse = (): void => {
+		collapseReplayedPlanAnswer(responseParts, responseParts.filter(part => part.kind === 'markdownContent').map(part => part.content.value).join(''), {});
 		if (responseParts.length > 0) {
 			history.push({ type: 'response', parts: responseParts, participant });
 			responseParts = [];

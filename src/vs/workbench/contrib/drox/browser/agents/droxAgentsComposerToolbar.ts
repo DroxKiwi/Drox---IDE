@@ -31,7 +31,6 @@ import {
 import { IDroxSdtcmService } from '../sdtcm/droxSdtcmService.js';
 import { DroxAgentsPermissionModePicker } from './droxAgentsPermissionModePicker.js';
 import { IDroxAgentsComposerDroxChatHost } from './droxAgentsComposerDroxChatHost.js';
-
 const $ = dom.$;
 
 export class DroxAgentsComposerToolbar extends Disposable {

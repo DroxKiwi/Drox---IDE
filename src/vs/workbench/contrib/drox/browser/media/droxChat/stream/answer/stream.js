@@ -12,6 +12,7 @@
 
 	fn.finalizeAssistant = function () {
 		if (D.state.assistantEl) {
+			fn.offerDroxPlanFromText?.(D.state.assistantEl.dataset.raw);
 			D.state.assistantEl.classList.remove('streaming');
 			D.state.assistantEl = null;
 		}

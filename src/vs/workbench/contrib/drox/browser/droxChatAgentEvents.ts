@@ -23,6 +23,7 @@ import {
 	isDroxLoopDetectedError,
 } from '../common/droxLoopAbort.js';
 import { markDroxPlanArchivedForNextRun } from '../common/droxPlanArchiveNote.js';
+import { closeDroxPlanAfterRun } from './droxPlanDraft.js';
 import { DroxHostToWebviewMessage } from './droxChatBridge.js';
 import { readDroxContextGauge } from '../common/droxChatUiStatsFormat.js';
 import {
@@ -460,6 +461,7 @@ export function dispatchAgentDone(host: IDroxChatAgentDoneHost, params: unknown)
 	}
 
 	host.resolveUserAskSkipped();
+	closeDroxPlanAfterRun();
 	host.clearActivePermissionMode();
 
 	const p = params as { status?: string; error?: string } | undefined;

@@ -1,0 +1,87 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.drox-replay-choice {
+	position: fixed;
+	inset: 0;
+	z-index: 100002;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.55);
+}
+
+.drox-replay-choice-card {
+	box-sizing: border-box;
+	width: min(420px, calc(100vw - 32px));
+	padding: 16px 18px;
+	border: 1px solid var(--vscode-editorWidget-border, #454545);
+	border-radius: 8px;
+	background: var(--vscode-editorWidget-background, #252526);
+	color: var(--vscode-editorWidget-foreground, #cccccc);
+	box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.drox-replay-choice-title {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--vscode-editorWidget-foreground, #cccccc);
+}
+
+.drox-replay-choice-hint {
+	margin: 8px 0 0;
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--vscode-descriptionForeground, #9d9d9d);
+}
+
+.drox-replay-choice-detail {
+	max-height: 240px;
+	overflow: auto;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.drox-replay-choice-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.drox-replay-choice-discard,
+.drox-replay-choice-keep,
+.drox-replay-choice-cancel {
+	border-radius: 4px;
+	padding: 4px 12px;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.drox-replay-choice-discard {
+	border: 1px solid transparent;
+	background: var(--vscode-button-background, #0e639c);
+	color: var(--vscode-button-foreground, #ffffff);
+}
+
+.drox-replay-choice-discard:hover,
+.drox-replay-choice-discard:focus {
+	background: var(--vscode-button-hoverBackground);
+}
+
+.drox-replay-choice-keep,
+.drox-replay-choice-cancel {
+	border: 1px solid var(--vscode-button-secondaryBorder, #454545);
+	background: var(--vscode-button-secondaryBackground, #3a3d41);
+	color: var(--vscode-button-secondaryForeground, #cccccc);
+}
+
+.drox-replay-choice-keep:hover,
+.drox-replay-choice-cancel:hover,
+.drox-replay-choice-keep:focus,
+.drox-replay-choice-cancel:focus {
+	background: var(--vscode-button-secondaryHoverBackground);
+}

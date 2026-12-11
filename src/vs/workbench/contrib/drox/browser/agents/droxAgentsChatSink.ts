@@ -32,6 +32,7 @@ import { MarkdownString } from '../../../../../base/common/htmlContent.js';
 import { describeToolCall, previewJson } from '../../common/droxToolPreview.js';
 import { IDroxAgentEventSink } from '../../common/droxAgentEventSink.js';
 import { pickDroxWarmupPhrase } from '../../common/droxWarmupPhrase.js';
+import { droxPlanChatIntro } from '../../common/droxChatModes.js';
 import { formatDroxAgentsLoopAbortMessage } from '../../common/droxLoopAbort.js';
 import { isDroxThinkingRoute } from '../../common/droxPhaseRoute.js';
 import { asFileChangeHostMessage } from '../../common/droxFileChange.js';
@@ -47,6 +48,7 @@ export interface IDroxAgentsChatProgressSink {
 
 export interface IDroxAgentsChatSink extends IDroxAgentEventSink {
 	readonly assistantText: string;
+	offerPlanGate(): void;
 }
 
 interface IPendingTool {
@@ -145,6 +147,8 @@ export interface IDroxAgentsChatSinkContext {
 	 * (IChatTodoListService) — le constructeur Copilot ne re-lit pas un update tardif.
 	 */
 	readonly onTodosUpdated?: (todoList: readonly IDroxAgentsChatTodoListItem[]) => void;
+	/** Mode Plan : le texte assistant n'est pas affiché. Une ligne courte remplace le plan. */
+	readonly quietPlanAnswer?: boolean;
 }
 
 /** Mappe le payload moteur vers le format widget Copilot (`todoList` toolSpecificData). */
@@ -171,6 +175,8 @@ export function createDroxAgentsChatSink(
 	let currentPhase: string | null = null;
 	let answerText = '';
 	let runEnded = false;
+	let planNotePushed = false;
+	const quietPlan = context?.quietPlanAnswer === true;
 	const pendingTools = new Map<string, IPendingTool>();
 	const pendingBeforeCaptures = new Map<string, Promise<void>>();
 	/** Child Explore tools → parent `task` toolCallId. */
@@ -243,8 +249,25 @@ export function createDroxAgentsChatSink(
 			return;
 		}
 		answerText += chunk;
-		pushMarkdownDelta(chunk);
+		if (!quietPlan) {
+			pushMarkdownDelta(chunk);
+		}
 		recordWire({ kind: 'delta', text: chunk });
+	};
+
+	const revealPlanNote = (): void => {
+		if (!quietPlan || planNotePushed || !answerText.trim()) {
+			return;
+		}
+		planNotePushed = true;
+		const intro = droxPlanChatIntro(answerText);
+		if (!intro) {
+			return;
+		}
+		push([{
+			kind: 'markdownContent',
+			content: new MarkdownString(intro),
+		}]);
 	};
 
 	const applyUserFacingReply = (raw: string): void => {
@@ -264,13 +287,17 @@ export function createDroxAgentsChatSink(
 			const suffix = reply.slice(answerText.length);
 			if (suffix) {
 				answerText = reply;
-				pushMarkdownDelta(suffix);
+				if (!quietPlan) {
+					pushMarkdownDelta(suffix);
+				}
 			}
 			return;
 		}
 		if (!trimmedAnswer) {
 			answerText = reply;
-			pushMarkdownDelta(reply);
+			if (!quietPlan) {
+				pushMarkdownDelta(reply);
+			}
 		}
 	};
 
@@ -683,9 +710,18 @@ export function createDroxAgentsChatSink(
 		});
 	};
 
+	let planGateOffered = false;
+
 	return {
 		get assistantText() {
 			return answerText;
+		},
+		offerPlanGate(): void {
+			if (planGateOffered || runEnded === false) {
+				return;
+			}
+			planGateOffered = true;
+			push([{ kind: 'droxPlanGate' }]);
 		},
 		handleAgentEvent(params: unknown): void {
 			const ev = (params as { event?: Record<string, unknown> } | undefined)?.event;
@@ -795,7 +831,12 @@ export function createDroxAgentsChatSink(
 				return;
 			}
 			runEnded = true;
+			revealPlanNote();
 			const p = params as { status?: string; error?: string } | undefined;
+			if (quietPlan && p?.status !== 'error' && p?.status !== 'cancelled' && !planGateOffered) {
+				planGateOffered = true;
+				push([{ kind: 'droxPlanGate' }]);
+			}
 			const orphanReason = p?.status === 'cancelled'
 				? localize('droxAgents.runCancelled', 'Run cancelled')
 				: p?.status === 'error'

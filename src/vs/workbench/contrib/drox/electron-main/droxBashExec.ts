@@ -11,6 +11,7 @@ import { isWindows } from '../../../../base/common/platform.js';
 
 import {
 	clampDroxBashTimeoutMs,
+	droxBashTimeoutMessage,
 	DROX_BASH_USER_STOPPED,
 	IDroxBashExecArgs,
 	IDroxBashExecResult,
@@ -186,6 +187,7 @@ export async function runDroxBashExec(args: IDroxBashExecArgs): Promise<IDroxBas
 				stderr: joinBuf(stderrBuf),
 				timed_out: true,
 				duration_ms: Date.now() - started,
+				error: droxBashTimeoutMessage(timeoutMs),
 			});
 		}, timeoutMs);
 

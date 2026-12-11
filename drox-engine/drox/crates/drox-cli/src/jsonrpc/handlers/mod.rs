@@ -203,6 +203,7 @@ use std::collections::BTreeMap;
             permission_mode_from_rpc("acceptEdits"),
             PermissionMode::AcceptEdits
         );
+        assert_eq!(permission_mode_from_rpc("debug"), PermissionMode::Default);
     }
 
     #[test]

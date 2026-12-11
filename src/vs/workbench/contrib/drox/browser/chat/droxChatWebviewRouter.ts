@@ -66,6 +66,8 @@ import {
 	openDroxWorkspaceFile,
 } from './droxChatFileActions.js';
 import { handleDroxRedoFileChange, handleDroxUndoFileChange } from './droxChatFileChangeUndo.js';
+import { droxPlanBuildMode, droxPlanBuildPrompt } from '../../common/droxChatModes.js';
+import { dismissDroxPlanBuild, noteDroxPlanBuildStarted, openDroxPlanDraft, readDroxPlanDraft } from '../droxPlanDraft.js';
 
 export interface IDroxChatWebviewRouterHost extends IDroxChatSendRunHost, IDroxChatFileActionsHost {
 	syncWebviewAfterAttach(): void;
@@ -195,6 +197,26 @@ export async function routeDroxChatWebviewMessage(
 		case 'send':
 			await executeDroxChatSend(host, tabs, deps, raw.prompt, raw.mode, raw.attachments, raw.references, raw.pastes);
 			break;
+		case 'openDroxPlan':
+			await openDroxPlanDraft(deps.editorService, raw.markdown);
+			break;
+		case 'dismissPlanBuild':
+			dismissDroxPlanBuild();
+			break;
+		case 'buildPlan': {
+			const plan = readDroxPlanDraft();
+			if (!plan?.trim()) {
+				deps.notificationService.warn(localize('droxChatBuildPlanMissing', 'No editable plan is open.'));
+				break;
+			}
+			const mode = droxPlanBuildMode();
+			const workspaceResource = deps.runSettingsService.getWorkspaceResource();
+			await setDroxPermissionModeConfiguration(deps.configurationService, mode, workspaceResource);
+			host.post({ kind: 'permissionMode', mode });
+			noteDroxPlanBuildStarted();
+			await executeDroxChatSend(host, tabs, deps, droxPlanBuildPrompt(plan), mode);
+			break;
+		}
 		case 'setPermissionMode': {
 			const resolved = resolveDroxPermissionMode(raw.permissionMode);
 			if (resolved.downgradedFromProfessor) {

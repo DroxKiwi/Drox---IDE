@@ -8,14 +8,14 @@ import { IMainProcessService } from '../../../../../platform/ipc/common/mainProc
 import { IOutputService } from '../../../../services/output/common/output.js';
 import { ITerminalService } from '../../../terminal/browser/terminal.js';
 import {
-	DROX_BASH_DEFAULT_TIMEOUT_MS,
 	DROX_BASH_OUTPUT_CHANNEL_ID,
 	DROX_BASH_USER_STOPPED,
+	droxBashTimeoutMessage,
 	IDroxBashExecResult,
+	resolveDroxBashTimeoutMs,
 } from '../../common/droxBash.js';
 import {
 	droxBashResultIsToolError,
-	droxBashShouldRetryExecBashAfterIde,
 } from '../../common/droxBashToolResult.js';
 import { DROX_ENGINE_CHANNEL_NAME, DroxEngineCommand } from '../../common/droxIpc.js';
 import { IDroxToolExecParams, IDroxToolExecResult } from '../../common/droxClientTools.js';
@@ -29,6 +29,7 @@ import {
 interface IBashInput {
 	command: string;
 	description?: string;
+	timeout_min?: number;
 	timeout_ms?: number;
 	/** `run` (défaut) ferme le terminal à la fin du run. `persist` le laisse. */
 	lifetime?: 'run' | 'persist';
@@ -46,6 +47,9 @@ function parseInput(input: unknown): IBashInput {
 	const out: IBashInput = { command: o.command };
 	if (typeof o.description === 'string') {
 		out.description = o.description;
+	}
+	if (typeof o.timeout_min === 'number' && Number.isFinite(o.timeout_min)) {
+		out.timeout_min = o.timeout_min;
 	}
 	if (typeof o.timeout_ms === 'number' && Number.isFinite(o.timeout_ms)) {
 		out.timeout_ms = o.timeout_ms;
@@ -83,7 +87,6 @@ export function createDroxBashToolHandler(
 	},
 ): (p: IDroxToolExecParams) => Promise<IDroxToolExecResult> {
 	const channel = mainProcessService.getChannel(DROX_ENGINE_CHANNEL_NAME);
-	const allowVisibleTerminal = opts?.isSessionsWindow !== true;
 
 	return async (p) => {
 		const args = parseInput(p.input);
@@ -113,6 +116,7 @@ export function createDroxBashToolHandler(
 		}
 
 		const started = Date.now();
+		const timeoutMs = resolveDroxBashTimeoutMs(args.timeout_min, args.timeout_ms);
 		let skipResolve: ((result: IDroxBashExecResult) => void) | undefined;
 		const skipPromise = new Promise<IDroxBashExecResult>(resolve => {
 			skipResolve = resolve;
@@ -138,40 +142,25 @@ export function createDroxBashToolHandler(
 		let result: IDroxBashExecResult;
 		try {
 			const runPromise = (async (): Promise<IDroxBashExecResult> => {
-				// IDE: shared agent terminal (hidden for one-shots, revealed for servers).
-				// Agents sessions window: ExecBash only (editor terminals would cover chat).
-				let r = await runDroxBashInIdeTerminal(terminalService, {
+				const r = await runDroxBashInIdeTerminal(terminalService, {
 					command,
 					cwd: p.workspace,
 					title: args.description?.trim() || 'Drox Agent',
-					timeoutMs: args.timeout_ms,
-					allowVisibleTerminal,
+					timeoutMs,
 					lifetime: args.lifetime ?? 'run',
 					terminalId: args.terminal_id,
+					editorTerminal: opts?.isSessionsWindow === true,
 				});
 				if (!r) {
-					r = await channel.call<IDroxBashExecResult>(DroxEngineCommand.ExecBash, {
+					return {
 						command,
-						cwd: p.workspace,
-						timeoutMs: args.timeout_ms,
-					});
-				} else if (droxBashShouldRetryExecBashAfterIde(r, command)) {
-					// P1: IDE settled empty (SI/buffer miss) → one ExecBash capture retry.
-					try {
-						const fallback = await channel.call<IDroxBashExecResult>(DroxEngineCommand.ExecBash, {
-							command,
-							cwd: p.workspace,
-							timeoutMs: args.timeout_ms,
-						});
-						if ((fallback.stdout ?? '').trim() || (fallback.stderr ?? '').trim()) {
-							r = fallback;
-						} else if (fallback.error || fallback.timed_out || fallback.skipped) {
-							r = fallback;
-						}
-						// else keep IDE result (both empty — same signal to the model)
-					} catch {
-						/* keep IDE result if main channel fails */
-					}
+						exit_code: null,
+						stdout: '',
+						stderr: '',
+						timed_out: false,
+						duration_ms: Date.now() - started,
+						error: 'The Drox terminal could not start. Retry the command.',
+					};
 				}
 				return r;
 			})();
@@ -192,7 +181,7 @@ export function createDroxBashToolHandler(
 			outChannel?.append(localize('drox.bash.skipped', '[drox] skipped by user\n'));
 		} else if (result.timed_out) {
 			outChannel?.append(
-				localize('drox.bash.timeout', '[drox] timed out after {0} ms\n', args.timeout_ms ?? DROX_BASH_DEFAULT_TIMEOUT_MS),
+				localize('drox.bash.timeout', '[drox] {0}\n', result.error || droxBashTimeoutMessage(timeoutMs)),
 			);
 		} else if (result.error) {
 			outChannel?.append(`[drox] ${result.error}\n`);

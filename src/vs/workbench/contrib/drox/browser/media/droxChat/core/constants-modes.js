@@ -6,7 +6,8 @@
 (function (D) {
 	D.const.MODE_STORAGE_KEY = 'drox.permissionMode';
 	D.const.DEFAULT_PERMISSION_MODE = 'imNotCrazy';
-	D.const.VALID_MODES = new Set(['analyze', 'trustEdit', 'imNotCrazy']);
+	D.const.VALID_MODES = new Set(['analyze', 'trustEdit', 'imNotCrazy', 'debug']);
+	D.const.MODE_CYCLE = ['imNotCrazy', 'trustEdit', 'analyze', 'debug'];
 	D.const.LEGACY_MODE_MAP = {
 		default: 'imNotCrazy',
 		plan: 'analyze',

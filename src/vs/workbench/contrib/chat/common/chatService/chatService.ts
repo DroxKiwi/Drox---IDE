@@ -265,6 +265,18 @@ export interface IChatDroxWarmupPart {
 	phrase: string;
 }
 
+/** Plan gate card: Build starts a run, Abandon ends without one. */
+export interface IChatDroxPlanGatePart {
+	kind: 'droxPlanGate';
+	settled?: 'build' | 'abandon';
+}
+
+/** Debug run start: Trust Edit or I'm Not Crazy for this run. */
+export interface IChatDroxDebugPermissionPart {
+	kind: 'droxDebugPermission';
+	chosen?: 'trustEdit' | 'imNotCrazy';
+}
+
 export interface IChatTask extends IChatTaskDto {
 	deferred: DeferredPromise<string | void>;
 	progress: (IChatWarningMessage | IChatContentReference)[];
@@ -1280,6 +1292,8 @@ export type IChatProgress =
 	| IChatCodeCitation
 	| IChatProgressMessage
 	| IChatDroxWarmupPart
+	| IChatDroxPlanGatePart
+	| IChatDroxDebugPermissionPart
 	| IChatTask
 	| IChatTaskResult
 	| IChatCommandButton

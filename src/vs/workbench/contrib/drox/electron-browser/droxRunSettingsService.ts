@@ -130,6 +130,7 @@ export class DroxRunSettingsService extends Disposable implements IDroxRunSettin
 		allowOutsideWorkspaceRead?: boolean;
 		allowOutsideWorkspaceWrite?: boolean;
 		system?: string;
+		debugPermission?: 'trustEdit' | 'imNotCrazy';
 	}): Record<string, unknown> {
 
 		const resource = this._llmConfigurationResource();

@@ -86,6 +86,8 @@ export interface IDroxAgentRunStartOptions {
 	readonly allowOutsideWorkspaceWrite?: boolean;
 	/** Override system (sinon chargé depuis le carnet si `fileService` présent). */
 	readonly system?: string;
+	/** Run Debug : droits Trust Edit ou I'm Not Crazy, la consigne debug reste. */
+	readonly debugPermission?: 'trustEdit' | 'imNotCrazy';
 }
 
 function resolveExecutableTools(deps: IDroxAgentRunBridgeDeps): string[] {
@@ -191,6 +193,7 @@ export async function startDroxAgentRun(
 		allowOutsideWorkspaceRead: options.allowOutsideWorkspaceRead,
 		allowOutsideWorkspaceWrite: options.allowOutsideWorkspaceWrite,
 		system: system?.trim() ? system : undefined,
+		debugPermission: options.debugPermission,
 	}) as Record<string, unknown>;
 	if (deps.regulationService) {
 		const l2 = asDroxRegulationL2Module(deps.regulationService.getModule('L2'));

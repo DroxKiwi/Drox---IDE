@@ -32,6 +32,7 @@ function getPermissionModeIcon(value: DroxPermissionMode | undefined): ThemeIcon
 		case 'analyze': return Codicon.lightbulb;
 		case 'trustEdit': return Codicon.edit;
 		case 'imNotCrazy': return Codicon.shield;
+		case 'debug': return Codicon.bug;
 		default: return Codicon.shield;
 	}
 }
@@ -52,6 +53,11 @@ function getPermissionModeItems(): readonly IPermissionModeItem[] {
 			value: 'imNotCrazy',
 			label: localize('droxChatModeImNotCrazyName', "I'm Not Crazy"),
 			description: localize('droxChatModeImNotCrazyDesc', 'TUI default — Allow/Deny per write; free reading.'),
+		},
+		{
+			value: 'debug',
+			label: localize('droxChatModeDebugName', 'Debug'),
+			description: localize('droxChatModeDebugDesc', 'Writes allowed. Logs in .drox/debug-session.log, then a short fix.'),
 		},
 	];
 }
@@ -105,6 +111,10 @@ export class DroxAgentsPermissionModePicker extends Disposable {
 			}
 		}));
 
+		this._updateTrigger();
+	}
+
+	refresh(): void {
 		this._updateTrigger();
 	}
 

@@ -7,11 +7,14 @@ import { timeout } from '../../../../../../base/common/async.js';
 import { DisposableStore } from '../../../../../../base/common/lifecycle.js';
 import { isWindows } from '../../../../../../base/common/platform.js';
 import { TerminalCapability } from '../../../../../../platform/terminal/common/capabilities/capabilities.js';
+import { TerminalLocation } from '../../../../../../platform/terminal/common/terminal.js';
 import { ITerminalService } from '../../../../terminal/browser/terminal.js';
 import {
 	clampDroxBashTimeoutMs,
 	createDroxBashStdoutMarker,
+	DROX_BASH_PROMPT_RETURNED,
 	DROX_BASH_USER_STOPPED,
+	droxBashTimeoutMessage,
 	IDroxBashExecResult,
 	wrapDroxBashCommandWithMarker,
 } from '../../../common/droxBash.js';
@@ -19,7 +22,7 @@ import { isolateDroxBashCapturedStdout } from '../../../common/droxBashCapture.j
 import { emitDroxBashLiveOutput } from '../../../common/droxBashLiveOutput.js';
 import { IActiveIdeBashRun, setActiveIdeBashRun } from './activeRun.js';
 import { collectRecentBuffer } from './buffer.js';
-import { acquireDroxShell, DroxShellLifetime } from './sharedSession.js';
+import { acquireDroxShell, DroxShellLifetime, interruptTerminal, releaseDroxRunShell } from './sharedSession.js';
 import { waitForDroxAgentShellReady } from './shellReady.js';
 
 const LIVE_OUTPUT_POLL_MS = 200;
@@ -32,7 +35,7 @@ const SI_SETTLE_TRIES = 3;
  *
  * - The session is the user default shell, listed in the Terminal panel. The user can close it.
  * - Each command is typed into that same shell. Long-running servers stay in it and are focused.
- * - Agents window: caller sets `allowVisibleTerminal: false` → undefined (ExecBash fallback).
+ * - Chaque commande `run` ouvre un terminal Drox visible, fermé quand elle se termine.
  * - Wall-clock BEFORE runCommand (lot timer) — SI wait must not block arming.
  * - P0: stdout via `droxBashCapture` after shell-ready + post-SI settle polls.
  */
@@ -45,13 +48,10 @@ export async function runDroxBashInIdeTerminal(
 		readonly timeoutMs?: number;
 		readonly lifetime?: DroxShellLifetime;
 		readonly terminalId?: string;
-		/** When false, caller should fall back to engine ExecBash. */
-		readonly allowVisibleTerminal?: boolean;
+		/** Fenêtre Agents : le terminal visible est un onglet éditeur, pas le panneau. */
+		readonly editorTerminal?: boolean;
 	},
 ): Promise<IDroxBashExecResult | undefined> {
-	if (opts.allowVisibleTerminal === false) {
-		return undefined;
-	}
 	const started = Date.now();
 	const timeoutMs = clampDroxBashTimeoutMs(opts.timeoutMs);
 	const marker = createDroxBashStdoutMarker();
@@ -59,10 +59,16 @@ export async function runDroxBashInIdeTerminal(
 
 	let instance;
 	try {
-		instance = await acquireDroxShell(terminalService, opts.cwd, opts.lifetime ?? 'run', opts.terminalId);
-		await waitForDroxAgentShellReady(instance);
+		instance = await acquireDroxShell(
+			terminalService,
+			opts.cwd,
+			opts.lifetime ?? 'run',
+			opts.terminalId,
+			opts.editorTerminal ? TerminalLocation.Editor : TerminalLocation.Panel,
+		);
 		terminalService.setActiveInstance(instance);
 		await terminalService.revealTerminal(instance, true);
+		await waitForDroxAgentShellReady(instance);
 	} catch {
 		return undefined;
 	}
@@ -83,6 +89,9 @@ export async function runDroxBashInIdeTerminal(
 				setActiveIdeBashRun(undefined);
 				store.dispose();
 				resolve(result);
+				if ((opts.lifetime ?? 'run') !== 'persist') {
+					void releaseDroxRunShell(instance);
+				}
 			},
 		};
 		setActiveIdeBashRun(active);
@@ -146,6 +155,10 @@ export async function runDroxBashInIdeTerminal(
 					if (active.settled) {
 						return;
 					}
+					const persist = (opts.lifetime ?? 'run') === 'persist';
+					if (!persist) {
+						void interruptTerminal(instance);
+					}
 					active.settle({
 						command: opts.command,
 						exit_code: null,
@@ -159,8 +172,8 @@ export async function runDroxBashInIdeTerminal(
 						timed_out: true,
 						duration_ms: Date.now() - started,
 						terminal_instance_id: instance.instanceId,
-						error: undefined,
-						background: (opts.lifetime ?? 'run') === 'persist',
+						error: droxBashTimeoutMessage(timeoutMs),
+						background: persist,
 					});
 				}, timeoutMs);
 				store.add({ dispose: () => clearTimeout(wallHandle) });
@@ -255,10 +268,38 @@ export async function runDroxBashInIdeTerminal(
 					return;
 				}
 
-				// CommandDetection: wait for onCommandFinished or wall timeout.
+				// CommandDetection often never emits a matching finish after the
+				// process is already back at the prompt (phantom shell).
+				let sawExecuting = false;
 				while (!active.settled) {
 					await timeout(LIVE_OUTPUT_POLL_MS);
 					publishLive();
+					if (active.settled) {
+						return;
+					}
+					if (detection.executingCommand) {
+						sawExecuting = true;
+						continue;
+					}
+					const backAtPrompt = sawExecuting && collectRecentBuffer(instance).includes(marker);
+					if (!backAtPrompt) {
+						continue;
+					}
+					active.settle({
+						command: opts.command,
+						exit_code: null,
+						stdout: isolateDroxBashCapturedStdout(
+							'',
+							marker,
+							bufferBefore,
+							collectRecentBuffer(instance),
+						),
+						stderr: '',
+						timed_out: false,
+						duration_ms: Date.now() - started,
+						terminal_instance_id: instance.instanceId,
+						error: DROX_BASH_PROMPT_RETURNED,
+					});
 				}
 			} catch {
 				if (!active.settled) {

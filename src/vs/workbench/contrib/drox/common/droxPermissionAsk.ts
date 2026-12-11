@@ -13,6 +13,7 @@ export const DROX_PERMISSION_MODES = [
 	'analyze',
 	'trustEdit',
 	'imNotCrazy',
+	'debug',
 ] as const;
 
 export type DroxPermissionMode = (typeof DROX_PERMISSION_MODES)[number];
@@ -80,7 +81,7 @@ export function shouldAutoAllowPermissionAsk(mode: string | undefined): boolean 
  */
 export function shouldSkipStackedFileWriteConfirm(mode: string | undefined): boolean {
 	const m = normalizeDroxPermissionMode(mode);
-	return m === 'trustEdit' || m === 'imNotCrazy';
+	return m === 'trustEdit' || m === 'imNotCrazy' || m === 'debug';
 }
 
 const PERMISSION_ASK_RE = /Allow this `[^`]+` call\?/i;

@@ -33,6 +33,7 @@ import { ICodeEditorService } from '../../../../../editor/browser/services/codeE
 import { OffsetRange } from '../../../../../editor/common/core/ranges/offsetRange.js';
 import { Range } from '../../../../../editor/common/core/range.js';
 import { localize } from '../../../../../nls.js';
+import { promptDroxReplayChoice } from '../../../drox/browser/chat/droxReplayChoice.js';
 import { IAccessibilityService } from '../../../../../platform/accessibility/common/accessibility.js';
 import { MenuId } from '../../../../../platform/actions/common/actions.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
@@ -2601,26 +2602,8 @@ export class ChatWidget extends Disposable implements IChatWidget {
 						p.kind === 'toolInvocation' || p.kind === 'toolInvocationSerialized' || p.kind === 'markdownContent'
 					) ?? false);
 					if (hasPartial) {
-						const result = await this.dialogService.prompt({
-							type: 'info',
-							message: localize('drox.edit.partialTitle', 'Keep the unfinished response?'),
-							detail: localize(
-								'drox.edit.partialDetail',
-								'This turn was interrupted. Keep the partial reply on screen, or discard it and restart from your edited message.',
-							),
-							buttons: [
-								{
-									label: localize('drox.edit.discard', 'Discard && restart'),
-									run: () => 'discard' as const,
-								},
-								{
-									label: localize('drox.edit.keep', '&&Keep partial'),
-									run: () => 'keep' as const,
-								},
-							],
-							cancelButton: true,
-						});
-						if (result.result === 'keep' || result.result === undefined) {
+						const result = await promptDroxReplayChoice();
+						if (result === 'keep' || result === undefined) {
 							const editedText = this.getInput();
 							this.finishedEditing(false);
 							if (editedText.trim()) {

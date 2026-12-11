@@ -151,7 +151,11 @@ export function getDroxChatHtml(
 		'droxChatModeImNotCrazyDesc',
 		'TUI default — Allow/Deny per write; free reading.',
 	);
-
+	const modeDebugName = localize('droxChatModeDebugName', 'Debug');
+	const modeDebugDesc = localize(
+		'droxChatModeDebugDesc',
+		'Writes allowed. Logs in .drox/debug-session.log, then a short fix.',
+	);
 	const architectVignetteName = localize('droxChatArchitectVignetteName', 'Architect');
 	const architectVignetteDesc = localize('droxChatArchitectVignetteDescSolo', 'Agent model — click to configure');
 	const roleModelsPickerLabel = localize('droxChatArchitectModelPicker', 'Architect model');
@@ -737,6 +741,26 @@ ${cssLinks}
 						<strong class="vignette-name">${modeImNotCrazyName}</strong>
 
 						<span class="vignette-desc">${modeImNotCrazyDesc}</span>
+
+					</span>
+
+				</span>
+
+			</button>
+
+			<button type="button" class="agent-vignette" data-mode="debug" aria-pressed="false" title="${modeDebugName}">
+
+				<span class="vignette-peek" aria-hidden="true"><span class="vignette-peek-icon">🐞</span></span>
+
+				<span class="vignette-rise">
+
+					<span class="vignette-icon" aria-hidden="true">🐞</span>
+
+					<span class="vignette-copy">
+
+						<strong class="vignette-name">${modeDebugName}</strong>
+
+						<span class="vignette-desc">${modeDebugDesc}</span>
 
 					</span>
 

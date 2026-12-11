@@ -139,7 +139,9 @@ Windows PowerShell: `curl` is an alias; use `curl.exe`. \
 `lifetime`: `run` (default, terminal closes when the run ends) or `persist` (stays open after the run). \
 Optional `terminal_id`: reuse that persist PTY; omit it with `persist` to open a new one. \
 Do not edit project files through the shell: use `file_write` / `file_edit` / `delete_path`. \
-stdout stops at 12 KiB. Timeout defaults to ~60s; on `persist`, a timeout leaves the command running in that terminal (do not treat it as a failed tool)."
+stdout stops at 12 KiB. Optional `timeout_min` is the limit in minutes (max 60). Omit it and the shell stops after 30 seconds. \
+A finished command returns immediately. If the limit is hit, the result says so and includes captured output: raise `timeout_min` and run the command again if it needed longer. \
+On `persist`, a timeout leaves the command running in that terminal."
 );
 
 tool_prompt!(
