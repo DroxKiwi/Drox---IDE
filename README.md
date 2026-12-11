@@ -104,6 +104,10 @@ La recherche mêle le texte et des vecteurs. La vectorisation utilise un modèle
 
 **Ports** sert à suivre un tunnel ouvert par un outil, ssh ou socat par exemple, et à dire quoi faire quand il est prêt. Chaque transfert porte l’hôte et le port distants, l’hôte et le port locaux, et le protocole (HTTP, HTTPS ou TCP). À l’ouverture : rien, une notification, la prévisualisation, ou le navigateur. Usage : [Ports](docs/docs_produit/tutorials/ports.md).
 
+## Models
+
+**Models** sert à chercher des dépôts GGUF sur Hugging Face et à les enregistrer sur la machine, sous `~/.drox/models/`. Ce n’est pas un provider de plus : le fichier sert au backend déjà connecté (Ollama, vLLM, LM Studio, …). Les lignes sont colorées selon cette machine (VRAM, RAM, disque, CPU). Le tri par défaut est **This PC**. **Download** écrit le fichier. Un dépôt fermé demande un jeton Hugging Face. Usage : [Models](docs/docs_produit/tutorials/models.md).
+
 ## En usage
 
 - **Aucune télémétrie** Drox / KDDS.

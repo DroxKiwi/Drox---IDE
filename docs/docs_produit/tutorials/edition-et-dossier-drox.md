@@ -52,6 +52,7 @@ Le dossier est à la racine du projet. Il est en général ignoré par Git. Le v
 | Emplacement | Rôle |
 |-------------|------|
 | `~/.drox/sessions/` | Transcripts du moteur, hors du dépôt. |
+| `~/.drox/models/` | GGUF téléchargés depuis l’onglet Models. |
 | `~/.drox/rules/` | Règles utilisateur, en plus des règles du projet. |
 | Données utilisateur de l’application (`drox-traffic`) | Journal Traffic en mode persisté. |
 | `%APPDATA%\.drox-ide` (Windows) | Profil de l’application : réglages, pas le code du projet. |

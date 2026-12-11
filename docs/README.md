@@ -7,7 +7,7 @@ La référence **vivante** (moteur 1.6.11, tutoriels, pédagogie) est sous [`doc
 | Entrée | Contenu |
 |--------|---------|
 | [Notes de mise à jour](releases-notes/latest.md) | Ce qui change dans la version en cours |
-| [Tutoriels](docs_produit/tutorials/README.md) | IDE, chat, Codebase, régulation, SDTCM, Traffic, Ports |
+| [Tutoriels](docs_produit/tutorials/README.md) | IDE, chat, Codebase, régulation, SDTCM, Traffic, Ports, Models |
 | [Moteur](docs_produit/engine/README.md) | Référence du moteur (`tui_mono`) |
 | [Pédagogie](docs_produit/pedagogie/README.md) | Lecture guidée du moteur, ligne à ligne |
 

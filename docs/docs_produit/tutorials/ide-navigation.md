@@ -26,6 +26,7 @@ Si le chat reste muet : vérifier que le process moteur démarre (Sortie / logs 
 | Changes / diffs | Voir et appliquer les edits du run | composer / Changes Drox |
 | **Codebase** | Index local, inject, catalogue | activity bar + chip composer + (Agents) icône historique |
 | **Regulation** | Notes L1–L5, Auto, historique runs | activity bar + chip + (Agents) icône historique |
+| **Models** | Recherche Hugging Face, téléchargement GGUF | barre d’activité · `~/.drox/models/` |
 | Sessions | Reprendre / compacter / tronquer un fil | bridge sessions + RPC `session.*` |
 | Help / À propos | Version `droxVersion`, liens | contribution Help menu |
 
@@ -64,7 +65,7 @@ Doc : [system-prompts-and-phases.md](../engine/system-prompts-and-phases.md) · 
 
 ## 5b. Codebase & Regulation (IDE + Agents)
 
-Usage détaillé : [chat](chat.md), [Codebase](codebase.md), [SDTCM](sdtcm.md), [Regulation](regulation.md), [Traffic](traffic.md), [Ports](ports.md), [édition et `.drox`](edition-et-dossier-drox.md).
+Usage détaillé : [chat](chat.md), [Codebase](codebase.md), [SDTCM](sdtcm.md), [Regulation](regulation.md), [Traffic](traffic.md), [Ports](ports.md), [Models](models.md), [édition et `.drox`](edition-et-dossier-drox.md).
 
 - Chaque discussion Agents est liée à un **dossier racine** ; l’index RAG et les notes de régulation suivent **ce** dossier.
 - **Agents** : sur une ligne d’historique, icônes **Codebase** (database) et **Regulation** (pulse) à côté de persist / notes.

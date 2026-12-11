@@ -11,4 +11,5 @@ Guides d’usage. La référence du moteur reste [`docs/engine/`](../engine/READ
 | [regulation.md](regulation.md) | Onglet Regulation : leviers L1–L5 |
 | [traffic.md](traffic.md) | Onglet Traffic : journal des appels Drox |
 | [ports.md](ports.md) | Onglet Ports : tunnels et outils externes |
+| [models.md](models.md) | Onglet Models : recherche et téléchargement GGUF |
 | [edition-et-dossier-drox.md](edition-et-dossier-drox.md) | Édition de fichiers et contenu de `.drox` |
