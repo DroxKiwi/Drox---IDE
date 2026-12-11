@@ -117,7 +117,7 @@ La recherche mêle le texte et des vecteurs. La vectorisation utilise un modèle
 | | |
 |---|---|
 | **Licence** | MIT — Code OSS (Microsoft) + portions Drox / KDDS — [`NOTICE.md`](NOTICE.md) |
-| **Version** | **1.6.14** |
+| **Version** | **1.6.18** |
 | **Binaires** | [Releases](https://github.com/DroxKiwi/Drox---IDE/releases) — Windows et Linux |
 | **Doc moteur** | [`docs/docs_produit/engine/`](docs/docs_produit/engine/README.md) |
 | **Référencement** | [XERJ Corpus Hub — DroxKiwi](https://hub.xerj.org/contributors/DroxKiwi) |
