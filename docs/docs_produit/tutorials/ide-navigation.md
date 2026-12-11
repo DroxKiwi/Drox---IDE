@@ -20,7 +20,7 @@ Si le chat reste muet : vérifier que le process moteur démarre (Sortie / logs 
 | Surface | À quoi ça sert | Code (orienté) |
 |---------|----------------|----------------|
 | Chat / Agents | Fil de conversation, streaming, tools | `contrib/drox/browser/`, `…/agents/` |
-| Modes permission | Plan / trust edits / default (pas Professor) | pickers Agents + mapping → `AgentRunParams.mode` |
+| Modes | I'm Not Crazy, Trust Edit, Planifier, Debug | pickers chat + Agents, Maj+Tab → `drox.permissionMode` |
 | Modèles / connexions LLM | Choisir provider, modèle, mute params | settings + `llmProviders/` |
 | Surface d’outils | `core` / `standard` / `full` / `custom` | Regulation · `.drox/tools-surface.json` |
 | Changes / diffs | Voir et appliquer les edits du run | composer / Changes Drox |
@@ -35,11 +35,12 @@ Racine code UI : [`src/vs/workbench/contrib/drox/`](../../../src/vs/workbench/co
 
 | Vignette | Réglage |
 |----------|---------|
-| Planifier | `analyze` — pas d’écriture tant qu’elle n’est pas approuvée |
-| Trust edit | `trustEdit` — les éditions passent |
-| I'm not crazy | `imNotCrazy` — confirmation de chaque outil qui modifie |
+| I'm Not Crazy | `imNotCrazy` — confirmation de chaque outil qui modifie |
+| Trust Edit | `trustEdit` — écritures et shell sans confirmation |
+| Planifier | `analyze` — lecture seule, onglet Plan, carte Build / Cancel |
+| Debug | `debug` — même consigne de trace, puis choix Trust Edit ou I'm Not Crazy pour ce run |
 
-Le mode professeur a été retiré. Les anciennes valeurs `plan`, `acceptEdits` et `professor` sont relues vers ces trois vignettes. Détail d’usage : [chat.md](chat.md). Moteur : [tools-and-permissions.md](../engine/tools-and-permissions.md).
+Le mode professeur a été retiré. Détail d’usage : [chat.md](chat.md). Moteur : [tools-and-permissions.md](../engine/tools-and-permissions.md).
 
 ## 3b. Un seul comportement
 
@@ -52,8 +53,8 @@ Doc : [system-prompts-and-phases.md](../engine/system-prompts-and-phases.md) · 
 - **Stop** : annule via `agent.cancel` — pas d’offre « Reprendre » systématique selon le produit.
 - **Phases** : la UI peut afficher analyzing / reading / acting / answering (issues du moteur ou synthétisées).
 - **Thinking natif** : souvent replié (« Native reasoning ») — distinct de la réponse finale.
-- **Widgets outils** : cartes bash / edit / grep ; certains streams shell live selon la version.
-- **Questions / permissions** : dialogues issus de `user/ask`.
+- **Widgets outils** : cartes bash / edit / grep. Chaque bash ouvre un terminal **Drox** visible, un par commande.
+- **Questions / permissions** : cartes Drox (Allow / Deny, Apply / Cancel), pas le dialogue standard de l’éditeur.
 
 ## 5. Sessions et mémoire côté UI
 

@@ -46,6 +46,8 @@ Chaînes typiques dans `agent.run` (`mode`) :
 | `bypassPermissions` | « Yolo » — presque tout auto-allow sauf denies explicites (risqué) |
 | `professor` | **Non disponible** dans l’IDE actuel (downgrade). Intention : écritures bridées cours — voir [14](14-mode-professor.md) |
 
+**Côté IDE** : quatre vignettes, Maj+Tab dans l’ordre I'm Not Crazy, Trust Edit, Planifier, Debug. `imNotCrazy`→`default`, `trustEdit`→`acceptEdits`, `analyze`→`plan`. Debug envoie `debugSession` puis laisse choisir Trust Edit ou I'm Not Crazy pour ce run. Le shell du modèle est un terminal Drox visible (30 s si rien n’est précisé, `timeout_min` en minutes, plafond 60).
+
 **Côté machine** : un `enum` Rust (`PermissionMode`) désérialisé depuis le JSON du client. Une seule valeur par run (sauf changement explicite).
 
 ### Exemple concret — l’enum dans `mode.rs`

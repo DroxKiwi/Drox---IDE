@@ -5,7 +5,7 @@ Guides d’usage. La référence du moteur reste [`docs/engine/`](../engine/READ
 | Page | Sujet |
 |------|--------|
 | [ide-navigation.md](ide-navigation.md) | Où sont les surfaces dans le workbench |
-| [chat.md](chat.md) | Discussion IDE et Agents, profils, contexte, images |
+| [chat.md](chat.md) | Discussion IDE et Agents, modes, shell, contexte, images |
 | [codebase.md](codebase.md) | Onglet Codebase : index, inject, recherche |
 | [sdtcm.md](sdtcm.md) | Onglet SDTCM : carte, phases, alignement |
 | [regulation.md](regulation.md) | Onglet Regulation : leviers L1–L5 |

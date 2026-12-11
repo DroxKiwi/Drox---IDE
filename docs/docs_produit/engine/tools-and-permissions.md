@@ -80,7 +80,7 @@ Modes ([`mode.rs`](../../../drox-engine/drox/crates/drox-permissions/src/mode.rs
 | `BypassPermissions` | Auto-allow sauf deny explicite |
 | `Professor` | **Non dispo IDE** — [pédagogie 14](../pedagogie/14-mode-professor.md) |
 
-Mapping UI : `analyze`→plan · `trustEdit`→acceptEdits · `imNotCrazy`→default.
+Mapping UI : `analyze`→plan · `trustEdit`→acceptEdits · `imNotCrazy`→default · `debug`→default avec `debugSession`, puis le mode du run devient `trustEdit` ou `imNotCrazy` selon la carte du chat. Maj+Tab : I'm Not Crazy, Trust Edit, Planifier, Debug. Usage : [chat.md](../tutorials/chat.md).
 
 Règles `allow` / `ask` / `deny` dans `AgentRunParams`. Pont run : [`agent_permissions.rs`](../../../drox-engine/drox/crates/drox-engine/src/agent_permissions.rs) + `PermissionEngine`.
 

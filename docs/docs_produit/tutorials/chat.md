@@ -12,17 +12,30 @@ Le process `drox --serve` reçoit `agent.run`. La boucle `drive_inner` enchaîne
 
 Un seul comportement moteur. Les outils indépendants du même message partent ensemble (jusqu’à 8). `ask_user_question` est disponible : une question à la fois. Un run parent se ferme sur un tour sans outil. Le mode professeur n’existe plus. Pour retirer des outils : surface **Regulation** (`core` / `standard` / `full` / `custom`).
 
-## Modes d’écriture
+## Modes
 
-Les vignettes au-dessus du composer règlent `drox.permissionMode`. Le défaut est **I'm not crazy**.
+Les vignettes du champ de saisie (IDE et composer Agents) règlent `drox.permissionMode`. **Maj+Tab** les fait défiler dans cet ordre. Le modèle ne peut pas passer en Planifier tout seul.
 
 | Vignette | Effet |
 |----------|--------|
-| **Planifier** | Le run analyse. Les écritures attendent une approbation. |
-| **Trust edit** | Les éditions de fichiers passent sans confirmation une par une. |
-| **I'm not crazy** | Chaque outil qui modifie le workspace demande confirmation. |
+| **I'm Not Crazy** | Chaque outil qui modifie le workspace demande confirmation. |
+| **Trust Edit** | Les écritures et le shell passent sans confirmation une par une. |
+| **Planifier** | Lecture seule. Le modèle explore, écrit une courte phrase dans le chat, puis un seul bloc de plan. Pas de question bloquante, pas d’écriture disque. |
+| **Debug** | Pas d’onglet en plus. Au début du run, une carte propose **Trust Edit** ou **I'm Not Crazy** pour ce run. La consigne demande des hypothèses, des logs dans `.drox/debug-session.log`, une reproduction, un correctif seulement après les traces, puis le retrait des logs. |
 
-Le détail des permissions est dans [tools-and-permissions.md](../engine/tools-and-permissions.md).
+**Planifier.** Le plan s’ouvre dans un onglet **Plan** (Objectif, Approche, les autres titres, Tâches), éditable. Le markdown du plan reste masqué dans le chat. Une carte **Build** / **Cancel** est dans le chat et en haut de l’onglet. **Build** envoie le plan tel qu’il est dans l’onglet et revient au mode d’écriture d’avant (Trust Edit si aucun n’avait été choisi). **Cancel** ferme la proposition. Quand le run se termine, le plan reste ouvert en lecture seule et les boutons ne reviennent pas. Le choix **Plan built** ou **Plan canceled** est relu à la réouverture.
+
+**Rejouer un message.** Si des fichiers ont été modifiés après ce message, une carte demande d’abord d’annuler ces éditions (**Yes** / **Cancel**). Ensuite, si la réponse a déjà du texte ou des outils : **Keep partial** laisse la réponse partielle, **Discard & restart** coupe l’historique à ce message (fil, journal, contexte du modèle). **Cancel** ferme la carte. Échap ou un clic à l’extérieur annule.
+
+Le détail des permissions moteur est dans [tools-and-permissions.md](../engine/tools-and-permissions.md).
+
+## Shell
+
+Chaque `bash` du modèle passe par un terminal **Drox** visible. Une commande, un terminal, fermé quand elle se termine. Un shell **persist** reste ouvert et se réutilise par son identifiant. Le fermer ou **Ctrl+C** rend la main au modèle.
+
+Sans durée précisée, la limite est 30 secondes. `timeout_min` est en minutes, plafond 60. Une commande déjà finie rend la main tout de suite. À la limite, le processus est tué (sauf **persist**) et le retour demande de relancer avec un `timeout_min` plus long.
+
+L’onglet s’ouvre avant la frappe. La ligne commence par un repère (`Write-Output` sous Windows, `printf` ailleurs) : Drox ne renvoie au modèle que la sortie de cette commande. Le titre en fin de carte est une description, pas la commande.
 
 ## Contexte affiché
 

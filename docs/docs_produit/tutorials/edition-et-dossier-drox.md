@@ -10,11 +10,12 @@ L’explorateur, les onglets, la sauvegarde, le diff et Git sont ceux de Code OS
 
 Le modèle écrit avec ses outils (`file_write`, éditions, `bash`), dans la limite du mode choisi dans le chat :
 
-- **Planifier** — pas d’écriture tant qu’elle n’est pas approuvée.
-- **Trust edit** — les éditions passent.
-- **I'm not crazy** — chaque outil qui modifie demande confirmation.
+- **I'm Not Crazy** — chaque outil qui modifie demande confirmation.
+- **Trust Edit** — les écritures et le shell passent.
+- **Planifier** — lecture seule. Le plan se lit et s’édite dans l’onglet Plan, puis **Build** relance en mode d’écriture.
+- **Debug** — la carte du début de run choisit Trust Edit ou I'm Not Crazy. Les traces vont dans `.drox/debug-session.log`.
 
-Le panneau **Changes** montre les diffs du run. On les relit avant de commit. Sur Windows le shell du moteur est `cmd.exe`, pas PowerShell. Pour un message de commit, le modèle écrit `.drox/COMMIT_MSG`, lance `git commit -F .drox/COMMIT_MSG`, puis supprime ce fichier.
+Le panneau **Changes** montre les diffs du run. On les relit avant de commit. Le bash du modèle s’affiche dans un terminal **Drox** (PowerShell sous Windows). Pour un message de commit, le modèle écrit `.drox/COMMIT_MSG`, lance `git commit -F .drox/COMMIT_MSG`, puis supprime ce fichier.
 
 ## Ce que le modèle peut lire
 
@@ -32,6 +33,7 @@ Le dossier est à la racine du projet. Il est en général ignoré par Git. Le v
 |--------|------|
 | `.drox/.env` | Secrets et `DROX_SERVER`. Un réglage Drox explicite l’emporte sur `DROX_SERVER`. Conservé par le reset. |
 | `.drox/sessions/` | Transcripts de discussion, capture de run, journal de replay UI. |
+| `.drox/debug-session.log` | Traces d’un run Debug, retirées par le modèle une fois le correctif posé. |
 | `.drox/attachments/` | Copies des images jointes au chat. |
 | `.drox/codebase-index/` | Index local Codebase. |
 | `.drox/sdtcm/` | `map.json`, `baseline.json`, `tags.json`, `display.json`, `pause.json`. |
