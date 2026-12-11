@@ -1,6 +1,6 @@
 # 1.6.18 — notes
 
-**Statut** : **ouverte**.
+**Statut** : **stable** — tag [`v1.6.18`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.18).
 **Base** : Drox `1.6.17` (`3a5078f2547` sur `main`, tag `v1.6.17`).
 **Précédent** : [1.6.17](../1.6.17/NOTES.md).
 

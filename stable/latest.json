@@ -9,9 +9,9 @@
       "sizeBytes": 276403954
     },
     "linux-x64": {
-      "installerUrl": "https://github.com/DroxKiwi/Drox---IDE/releases/download/v1.6.17/Drox-IDE-1.6.17-linux-x64.deb",
-      "sha256": "84f8596eb2f6034437585091a7b7608b96324f3ef5239942742a089ae25773e2",
-      "sizeBytes": 270425324
+      "installerUrl": "https://github.com/DroxKiwi/Drox---IDE/releases/download/v1.6.18/Drox-IDE-1.6.18-linux-x64.deb",
+      "sha256": "ebe0702922ea731f459dc263f5fc51a2028310ff09e8162fd2947bbad067ac0f",
+      "sizeBytes": 270482152
     }
   },
   "mandatory": false,
