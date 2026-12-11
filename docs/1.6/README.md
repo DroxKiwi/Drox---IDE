@@ -26,13 +26,13 @@
 | [**1.6.16/**](1.6.16/README.md) | Changes overlay, clic diffs, compact du fil, jauge ctx | **Stable** ([`v1.6.16`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.16)) |
 | [**1.6.17/**](1.6.17/README.md) | Bash du chat, notes 1.6.16 | **Stable** ([`v1.6.17`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.17)) |
 | [**1.6.18/**](1.6.18/README.md) | Plan, Debug, shell visible, cartes Drox | **Stable** ([`v1.6.18`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.18)) |
-| [**1.6.19/**](1.6.19/README.md) | — | **Ouverte** |
+| [**1.6.19/**](1.6.19/README.md) | Compaction jusqu’au dernier message | **Stable** ([`v1.6.19`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.19)) |
 
 ---
 
 ## Git — ne pas polluer `main`
 
-`main` = dernier **produit stable shippé** (aujourd’hui [`v1.6.18`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)). Travail en cours : branche `1.6.19`.
+`main` = dernier **produit stable shippé** (aujourd’hui [`v1.6.19`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)).
 
 | Branche | Rôle |
 |---------|------|
