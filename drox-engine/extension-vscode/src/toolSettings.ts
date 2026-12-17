@@ -4,6 +4,8 @@ import * as vscode from "vscode";
 export const DROX_ALWAYS_ACTIVE_TOOLS = [
   "ask_user_question",
   "todo_write",
+  "web_search",
+  "web_fetch",
 ] as const;
 
 export type DroxAlwaysActiveTool = (typeof DROX_ALWAYS_ACTIVE_TOOLS)[number];
@@ -235,7 +237,7 @@ export function formatToolGroupsForSettingsDescription(): string {
   const lines = [
     "Outils **désactivés** pour ce workspace : le modèle ne reçoit pas leur schéma.",
     "",
-    "**Toujours actifs** (non listables) : `ask_user_question`, `todo_write`.",
+    "**Toujours actifs** (non listables) : `ask_user_question`, `todo_write`, `web_search`, `web_fetch`.",
     "",
     "**Groupes** :",
   ];

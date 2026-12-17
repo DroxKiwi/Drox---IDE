@@ -27,12 +27,13 @@
 | [**1.6.17/**](1.6.17/README.md) | Bash du chat, notes 1.6.16 | **Stable** ([`v1.6.17`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.17)) |
 | [**1.6.18/**](1.6.18/README.md) | Plan, Debug, shell visible, cartes Drox | **Stable** ([`v1.6.18`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.18)) |
 | [**1.6.19/**](1.6.19/README.md) | Compaction jusqu’au dernier message | **Stable** ([`v1.6.19`](https://github.com/DroxKiwi/Drox---IDE/releases/tag/v1.6.19)) |
+| [**1.6.20/**](1.6.20/README.md) | Terminal fantôme restant, outils web toujours là | **Ouverte** |
 
 ---
 
 ## Git — ne pas polluer `main`
 
-`main` = dernier **produit stable shippé** (aujourd’hui [`v1.6.19`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)).
+`main` = dernier **produit stable shippé** (aujourd’hui [`v1.6.19`](https://github.com/DroxKiwi/Drox---IDE/releases/latest)). Travail en cours : branche `1.6.20`.
 
 | Branche | Rôle |
 |---------|------|

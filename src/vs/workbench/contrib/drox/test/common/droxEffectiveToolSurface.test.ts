@@ -10,6 +10,28 @@ import { computeDroxEffectiveToolSurface } from '../../common/droxEffectiveToolS
 suite('Drox — droxEffectiveToolSurface', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
+	test('web tools stay on core, standard, and custom', () => {
+		for (const l2Module of ['core', 'standard'] as const) {
+			const s = computeDroxEffectiveToolSurface({
+				engineProfile: 'cloud-full',
+				l2Module,
+				memoryEnabled: true,
+			});
+			assert.ok(!s.disabledTools.includes('web_search'), l2Module);
+			assert.ok(!s.disabledTools.includes('web_fetch'), l2Module);
+			assert.strictEqual(s.blocked.get('web_search'), undefined);
+		}
+		const custom = computeDroxEffectiveToolSurface({
+			engineProfile: 'cloud-full',
+			l2Module: 'custom',
+			customEnabledTools: ['grep'],
+			memoryEnabled: true,
+		});
+		assert.ok(!custom.disabledTools.includes('web_search'));
+		assert.ok(custom.enabledForSchema.includes('web_fetch'));
+		assert.strictEqual(custom.blocked.get('web_search'), undefined);
+	});
+
 	test('profile no longer blocks web_search; L2 full keeps it', () => {
 		const s = computeDroxEffectiveToolSurface({
 			engineProfile: 'cloud-full',

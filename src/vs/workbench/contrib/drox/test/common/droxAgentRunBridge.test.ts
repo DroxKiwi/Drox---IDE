@@ -278,7 +278,9 @@ suite('Drox — droxAgentRunBridge', () => {
 		assert.ok(runCall);
 		const disabled = (runCall!.params as { disabledTools?: string[] }).disabledTools;
 		assert.ok(disabled);
-		assert.ok(disabled!.includes('web_search'));
+		assert.ok(!disabled!.includes('web_search'));
+		assert.ok(!disabled!.includes('web_fetch'));
+		assert.ok(disabled!.includes('skill_list'));
 		assert.ok(!disabled!.includes('bash'));
 	});
 

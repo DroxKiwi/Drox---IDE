@@ -84,6 +84,7 @@ export function computeDroxEffectiveToolSurface(input: IDroxEffectiveToolSurface
 	const always = new Set<string>(DROX_ALWAYS_ACTIVE_TOOLS);
 	for (const name of always) {
 		disabled.delete(name);
+		blocked.delete(name);
 	}
 
 	const disabledTools = [...disabled].sort();

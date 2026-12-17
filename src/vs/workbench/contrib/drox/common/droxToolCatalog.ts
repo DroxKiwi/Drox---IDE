@@ -7,7 +7,7 @@
 
 /** Outils non désactivables côté moteur. */
 
-export const DROX_ALWAYS_ACTIVE_TOOLS = ['ask_user_question', 'todo_write'] as const;
+export const DROX_ALWAYS_ACTIVE_TOOLS = ['ask_user_question', 'todo_write', 'web_search', 'web_fetch'] as const;
 
 
 

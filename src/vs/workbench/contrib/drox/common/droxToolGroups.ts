@@ -126,7 +126,7 @@ export function formatToolGroupsForSettingsDescription(): string {
 	const lines = [
 		localize('drox.tools.disabled.intro', 'Disabled tools for this workspace: the model does not receive their schema.'),
 		'',
-		localize('drox.tools.disabled.alwaysActive', '**Always active** (not listable): `ask_user_question`, `todo_write`.'),
+		localize('drox.tools.disabled.alwaysActive', '**Always active** (not listable): `ask_user_question`, `todo_write`, `web_search`, `web_fetch`.'),
 		'',
 		localize('drox.tools.disabled.groupsHeader', '**Groups**:'),
 	];

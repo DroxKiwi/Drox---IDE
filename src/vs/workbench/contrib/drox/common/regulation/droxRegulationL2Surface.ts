@@ -13,7 +13,7 @@
 import { DROX_ALWAYS_ACTIVE_TOOLS, DROX_TOGGLEABLE_TOOL_NAMES } from '../droxToolCatalog.js';
 import { DroxRegulationL2Module, DroxRegulationModule } from './droxRegulationTypes.js';
 
-/** Core = read/search + essential edits + shell. */
+/** Core = read/search + essential edits + shell + web. */
 const CORE_TOOLS: readonly string[] = [
 	'glob',
 	'grep',
@@ -21,6 +21,8 @@ const CORE_TOOLS: readonly string[] = [
 	'file_edit',
 	'file_write',
 	'bash',
+	'web_search',
+	'web_fetch',
 ];
 
 /** Standard = core + IDE analysis, notebooks, path ops, memory, codebase, plan exit, Explore. */

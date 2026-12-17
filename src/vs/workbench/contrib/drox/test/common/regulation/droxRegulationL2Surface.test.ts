@@ -24,9 +24,10 @@ suite('Drox regulation R7 L2 surface', () => {
 		assert.strictEqual(droxRegulationL2AllowedToggleableTools('full'), undefined);
 	});
 
-	test('core disables web and skills', () => {
+	test('core keeps web and disables skills', () => {
 		const disabled = applyDroxRegulationL2DisabledTools('core', []);
-		assert.ok(disabled.includes('web_search'));
+		assert.ok(!disabled.includes('web_search'));
+		assert.ok(!disabled.includes('web_fetch'));
 		assert.ok(disabled.includes('skill_list'));
 		assert.ok(disabled.includes('git_worktree_enter'));
 		assert.ok(!disabled.includes('file_read'));
@@ -34,11 +35,12 @@ suite('Drox regulation R7 L2 surface', () => {
 		assert.ok(!disabled.includes('ask_user_question'));
 	});
 
-	test('standard keeps codebase_search and task, disables web', () => {
+	test('standard keeps codebase_search, task, and web', () => {
 		const disabled = applyDroxRegulationL2DisabledTools('standard', []);
 		assert.ok(!disabled.includes('codebase_search'));
 		assert.ok(!disabled.includes('task'));
-		assert.ok(disabled.includes('web_fetch'));
+		assert.ok(!disabled.includes('web_fetch'));
+		assert.ok(!disabled.includes('web_search'));
 	});
 
 	test('core disables task (Explore)', () => {

@@ -174,8 +174,8 @@ pub struct AgentRunParams {
     #[serde(default)]
     pub run_capture: Option<bool>,
     /// Outils retirés du registre pour ce run (paramètres workspace §2.17).
-    /// Le modèle ne reçoit pas leurs `ToolSpec`. `ask_user_question` et
-    /// `todo_write` sont ignorés s'ils apparaissent ici.
+    /// Le modèle ne reçoit pas leurs `ToolSpec`. `ask_user_question`,
+    /// `todo_write`, `web_search` et `web_fetch` sont ignorés s'ils apparaissent ici.
     #[serde(default)]
     pub disabled_tools: Vec<String>,
     /// Si `false`, les outils MCP (`mcp__…`) ne sont pas enregistrés pour ce run.

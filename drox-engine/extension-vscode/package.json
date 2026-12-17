@@ -312,7 +312,7 @@
               "course_plan_write"
             ]
           },
-          "markdownDescription": "Outils **désactivés** pour ce workspace : le modèle ne reçoit pas leur schéma (`ToolSpec`). **Toujours actifs** (non désactivables) : `ask_user_question`, `todo_write`. Groupes : *Fichiers* (`glob`, `grep`, `file_read`) · *Édition* (`file_edit`, `file_write`, `notebook_edit`, `delete_path`, `copy_path`) · *Exécution* (`bash`) · *IDE* (`lsp`) · *Web* (`web_search`, `web_fetch`) · *Plan* (`exit_plan_mode`) · *Mémoire* (`session_note`, `memory_*`, `session_compact`, `session_search`) · *Skills* · *Git worktrees* · *Professeur* (`course_plan_write`). Les outils MCP (`mcp__…`) : voir `drox.tools.mcp.enabled`."
+          "markdownDescription": "Outils **désactivés** pour ce workspace : le modèle ne reçoit pas leur schéma (`ToolSpec`). **Toujours actifs** (non désactivables) : `ask_user_question`, `todo_write`, `web_search`, `web_fetch`. Groupes : *Fichiers* (`glob`, `grep`, `file_read`) · *Édition* (`file_edit`, `file_write`, `notebook_edit`, `delete_path`, `copy_path`) · *Exécution* (`bash`) · *IDE* (`lsp`) · *Web* (`web_search`, `web_fetch`) · *Plan* (`exit_plan_mode`) · *Mémoire* (`session_note`, `memory_*`, `session_compact`, `session_search`) · *Skills* · *Git worktrees* · *Professeur* (`course_plan_write`). Les outils MCP (`mcp__…`) : voir `drox.tools.mcp.enabled`."
         },
         "drox.tools.mcp.enabled": {
           "type": "boolean",

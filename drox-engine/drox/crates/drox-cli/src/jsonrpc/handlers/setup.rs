@@ -307,6 +307,9 @@ pub(super) async fn build_agent_setup(
             }
         }
     }
+    // `web_search` / `web_fetch` restent dans le registre même si la régulation
+    // L2 les met dans `disabledTools` en cours de session.
+    disabled_tools.retain(|name| !is_always_available_tool(name));
 
     if let Some(prompt) = system_merged.as_mut() {
         *prompt = omit_disabled_tool_docs(prompt, &disabled_tools);
@@ -543,12 +546,23 @@ pub(super) fn build_user_blocks(params: &AgentRunParams) -> Vec<Content> {
     blocks
 }
 
+/// Outils que ni la régulation ni `disabledTools` ne peuvent retirer.
+const ALWAYS_AVAILABLE_TOOLS: &[&str] = &[
+    "ask_user_question",
+    "todo_write",
+    "web_search",
+    "web_fetch",
+];
+
+fn is_always_available_tool(name: &str) -> bool {
+    ALWAYS_AVAILABLE_TOOLS.contains(&name.trim())
+}
+
 /// Retire du registre les outils désactivés dans les paramètres workspace (§2.17).
 pub(super) fn apply_disabled_tools(registry: &mut ToolRegistry, disabled: &[String]) {
-    const ALWAYS_ACTIVE: &[&str] = &["ask_user_question", "todo_write"];
     for name in disabled {
         let trimmed = name.trim();
-        if trimmed.is_empty() || ALWAYS_ACTIVE.contains(&trimmed) {
+        if trimmed.is_empty() || is_always_available_tool(trimmed) {
             continue;
         }
         if registry.remove(trimmed) {
@@ -634,11 +648,10 @@ fn replace_heading(prompt: &str, heading: &str, replacement: &str) -> String {
 
 /// Bloc prompt indiquant au modèle quels outils ne sont pas disponibles.
 fn format_disabled_tools_notice(disabled: &[String]) -> Option<String> {
-    const ALWAYS_ACTIVE: &[&str] = &["ask_user_question", "todo_write"];
     let names: Vec<&str> = disabled
         .iter()
         .map(|s| s.trim())
-        .filter(|s| !s.is_empty() && !ALWAYS_ACTIVE.contains(s))
+        .filter(|s| !s.is_empty() && !is_always_available_tool(s))
         .collect();
     if names.is_empty() {
         return None;

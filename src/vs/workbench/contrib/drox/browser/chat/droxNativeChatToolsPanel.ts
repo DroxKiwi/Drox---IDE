@@ -10,6 +10,7 @@ import { IDroxRegulationService } from '../../common/regulation/droxRegulationSe
 import { computeDroxEffectiveToolSurface } from '../../common/droxEffectiveToolSurface.js';
 import { DroxSetting } from '../../common/droxConfiguration.js';
 import { DROX_TOOL_GROUPS } from '../../common/droxToolGroups.js';
+import { isAlwaysActiveTool } from '../../common/droxToolCatalog.js';
 import { DroxToolBlockReason } from '../../common/droxEffectiveToolSurface.js';
 import { droxPresetEnabledToggleableTools } from '../../common/droxEngineToolPreset.js';
 import { readLlmSettings } from '../../common/droxRunSettings.js';
@@ -87,9 +88,16 @@ export class DroxNativeChatToolsPanel {
 					const row = dom.append(section, dom.$('label.drox-native-tools-row'));
 					const blocked = effective.blocked.get(tool.name) as DroxToolBlockReason | undefined;
 					const input = dom.append(row, dom.$('input', { type: 'checkbox' })) as HTMLInputElement;
-					const checked = enabledSet.has(tool.name);
+					const always = isAlwaysActiveTool(tool.name);
+					const checked = always || enabledSet.has(tool.name);
 					input.checked = checked;
-					input.disabled = blocked === 'profile';
+					input.disabled = always || blocked === 'profile';
+					if (always) {
+						row.title = localize(
+							'drox.nativeChat.toolsPanel.alwaysActive',
+							'Always available. Regulation cannot remove this tool.',
+						);
+					}
 					dom.append(row, document.createTextNode(` ${tool.label}`));
 					if (blocked === 'profile') {
 						row.title = localize(
